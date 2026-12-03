@@ -68,42 +68,55 @@ export function SubmissionSuccess({ ticketNumber, onReset }: SubmissionSuccessPr
   };
 
   return (
-    <div className="flex flex-col items-center py-8 space-y-6">
-      <div ref={cardRef} className="w-full max-w-lg bg-white rounded-xl">
-        <Card className="w-full shadow-none border-0 sm:border">
-          <CardHeader className="items-center text-center">
-            <CheckCircle className="w-16 h-16 text-emerald-500 mb-4" />
-            <CardTitle className="text-2xl text-emerald-950">Selamat! Pengajuan Berhasil</CardTitle>
-            <CardDescription>Simpan tiket ini untuk mengecek progres surat Anda.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-center space-y-6">
-            <div className="bg-emerald-50 rounded-xl p-6 border border-emerald-100">
-              <p className="text-sm text-emerald-700 font-medium mb-2 uppercase tracking-wide">KODE TIKET ANDA</p>
-              <div className="flex items-center justify-center gap-3">
-                <Ticket className="w-6 h-6 text-emerald-600" />
-                <p className="text-3xl font-bold tracking-widest text-emerald-900">{ticketNumber}</p>
-              </div>
-            </div>
+    <div className="flex flex-col items-center py-4 sm:py-8 space-y-6">
+      <div ref={cardRef} className="w-full max-w-lg neu-card-elevated bg-[#F7F9F8] rounded-[24px] sm:rounded-[32px] border border-white/70 p-5 sm:p-7">
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full neu-btn-circle text-emerald-700">
+            <CheckCircle className="w-8 h-8 sm:w-9 sm:h-9" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-xl sm:text-2xl font-condensed font-black uppercase tracking-tight text-slate-900">
+              Selamat! Pengajuan Berhasil
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Simpan tiket ini untuk mengecek progres surat Anda.
+            </p>
+          </div>
+        </div>
 
-            <div className="text-sm text-muted-foreground text-left p-4 border rounded-lg bg-gray-50/50">
-              <p className="font-semibold text-foreground mb-2">Informasi Pengambilan Surat:</p>
-              <p className="mb-2">
-                Ketika status <strong>"Disetujui"</strong>, surat dapat diambil di <strong>Balai Desa Karanggintung</strong>.
+        <div className="mt-6 space-y-4">
+          <div className="neu-inset rounded-2xl p-4 sm:p-6 text-center border border-white/60">
+            <p className="text-[10px] sm:text-[11px] font-black text-emerald-800 uppercase tracking-widest mb-1.5">
+              KODE TIKET ANDA
+            </p>
+            <div className="flex items-center justify-center gap-2.5">
+              <Ticket className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-700 shrink-0" />
+              <p className="text-2xl min-[400px]:text-3xl sm:text-4xl font-mono font-black tracking-widest text-emerald-950">
+                {ticketNumber}
               </p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Senin - Jumat:</strong> 07:00 - 16:00 WIB.</li>
-                <li><strong>Sabtu & Minggu:</strong> Libur.</li>
-              </ul>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+
+          <div className="neu-inset rounded-2xl p-4 text-xs sm:text-sm text-slate-700 space-y-2 border border-white/60">
+            <p className="font-bold text-slate-900 uppercase text-[11px] tracking-wider">
+              Informasi Pengambilan Surat:
+            </p>
+            <p className="leading-relaxed">
+              Ketika status <strong className="text-emerald-800 font-bold">"Disetujui"</strong>, surat dapat diambil di <strong className="text-slate-900 font-bold">Balai Desa KARANGGINTUNG</strong>.
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5 text-[11px] sm:text-xs text-slate-600">
+              <li><strong>Senin - Jumat:</strong> 07:00 - 16:00 WIB</li>
+              <li><strong>Sabtu & Minggu:</strong> Libur</li>
+            </ul>
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 w-full max-w-lg px-4">
+      <div className="flex flex-col sm:flex-row gap-3 w-full max-w-lg">
         <Button
           onClick={handleDownloadImage}
           variant="outline"
-          className="flex-1 h-12 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+          className="flex-1 h-12 rounded-full neu-btn text-emerald-800 hover:text-emerald-950 font-bold uppercase text-[11px] tracking-wider border-0"
           disabled={isDownloading}
         >
           {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
@@ -111,7 +124,7 @@ export function SubmissionSuccess({ ticketNumber, onReset }: SubmissionSuccessPr
         </Button>
         <Button
           onClick={onReset}
-          className="flex-1 h-12 bg-emerald-700 hover:bg-emerald-800 text-white"
+          className="flex-1 h-12 rounded-full neu-btn-dark text-[#F7F9F8] font-bold uppercase text-[11px] tracking-wider border-0"
         >
           <FilePlus2 className="mr-2 h-4 w-4" />
           Buat Pengajuan Baru

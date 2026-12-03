@@ -40,7 +40,7 @@ export function SambutanSection() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-5xl h-[500px] bg-emerald-500/5 rounded-full blur-3xl pointer-events-none -z-10" />
 
       {/* Main Container Card */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-[2.5rem] bg-white border border-slate-200/80 shadow-xl shadow-slate-200/50 p-4 sm:p-10 lg:p-14">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-[2rem] bg-white border border-slate-200/80 shadow-civic-md p-4 sm:p-10 lg:p-14">
         
         {/* Top Header Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 pb-4 sm:pb-8 border-b border-slate-100">
@@ -123,15 +123,15 @@ export function SambutanSection() {
                 <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600" />
                 Sambutan & Visi Kepemimpinan
               </span>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 leading-tight uppercase font-display tracking-tight">
-                Melayani dengan <span className="text-emerald-700">Tulus</span>, Membangun dengan <span className="text-amber-500">Transparansi</span>.
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-hero font-extrabold text-slate-900 leading-[1.15] tracking-tight">
+                Melayani dengan <span className="text-emerald-700">Tulus</span>, Membangun dengan <span className="text-amber-600">Transparansi</span>.
               </h2>
             </div>
 
             {/* Blockquote Sambutan */}
-            <div className="relative rounded-xl sm:rounded-2xl bg-slate-50 p-4 sm:p-6 border-l-4 border-emerald-600">
-              <Quote className="absolute top-3 right-3 sm:top-4 sm:right-4 h-6 w-6 sm:h-8 sm:w-8 text-emerald-600/10 pointer-events-none" />
-              <p className="text-xs sm:text-base text-slate-700 leading-relaxed font-medium italic">
+            <div className="relative rounded-xl sm:rounded-2xl bg-emerald-50/45 p-4 sm:p-6 border border-emerald-600/15 border-l-4 border-l-emerald-600">
+              <Quote className="absolute top-3 right-3 sm:top-4 sm:right-4 h-6 w-6 sm:h-8 sm:w-8 text-emerald-600/15 pointer-events-none" />
+              <p className="text-xs sm:text-base text-slate-700 leading-relaxed font-display font-medium italic">
                 "Assalamu'alaikum Warahmatullahi Wabarakatuh. Selamat datang di portal resmi digital Desa Karanggintung. 
                 Website ini kami hadirkan sebagai wujud nyata komitmen keterbukaan informasi publik, efisiensi pelayanan administrasi kependudukan, serta wadah akselerasi potensi perekonomian seluruh masyarakat."
               </p>

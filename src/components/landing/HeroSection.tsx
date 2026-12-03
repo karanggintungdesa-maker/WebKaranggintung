@@ -49,10 +49,10 @@ function AnimatedCounter({ target, suffix }: { target: number; suffix?: string }
   }, [inView, target]);
 
   return (
-    <span ref={ref}>
+    <span ref={ref} className="font-mono tabular-nums">
       {val}
       {suffix && (
-        <span className="text-sm font-semibold text-slate-400 ml-0.5">{suffix}</span>
+        <span className="text-xs sm:text-sm font-hero font-semibold text-slate-500 ml-0.5">{suffix}</span>
       )}
     </span>
   );
@@ -91,7 +91,7 @@ export function HeroSection() {
   const statsItems = [
     {
       icon: Users,
-      value: 9746,
+      value: statsDoc?.total ? Number(statsDoc.total) : 9746,
       label: 'Penduduk',
     },
     {

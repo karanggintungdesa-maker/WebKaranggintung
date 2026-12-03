@@ -27,8 +27,8 @@ export function CitizenHubSection() {
           <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-600" />
           Pusat Interaksi & Layanan Cepat
         </div>
-        <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 font-display uppercase">
-          Partisipasi & Bantuan Warga
+        <h2 className="text-2xl sm:text-4xl font-hero font-extrabold tracking-tight text-slate-900">
+          Partisipasi &amp; Bantuan Warga
         </h2>
         <p className="text-xs sm:text-lg text-slate-600 leading-relaxed">
           Pemerintah Desa Karanggintung siap melayani aspirasi dan kebutuhan administrasi Anda secara terbuka, responsif, dan bebas biaya pungutan.
@@ -44,7 +44,7 @@ export function CitizenHubSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5 }}
-          className="relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-[2.5rem] bg-white border border-slate-200/80 p-2.5 min-[380px]:p-3.5 sm:p-10 shadow-xs sm:shadow-xl hover:shadow-2xl transition-all duration-300 group h-full"
+          className="relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-3xl bg-white border border-slate-200/80 p-3 min-[380px]:p-4 sm:p-10 shadow-civic-sm hover:shadow-civic-lg hover:border-rose-500/25 transition-[box-shadow,border-color] duration-300 group h-full"
         >
           {/* Subtle Ambient Background Blob */}
           <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-rose-500/5 blur-2xl pointer-events-none" />
@@ -103,7 +103,7 @@ export function CitizenHubSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-[2.5rem] bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-900 text-white p-2.5 min-[380px]:p-3.5 sm:p-10 shadow-xs sm:shadow-xl hover:shadow-2xl transition-all duration-300 group h-full"
+          className="relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-3xl bg-gradient-to-br from-[#05231F] via-[#064E3B] to-[#047857] text-white p-3 min-[380px]:p-4 sm:p-10 shadow-civic-md hover:shadow-civic-lg border border-emerald-500/25 transition-[box-shadow,border-color] duration-300 group h-full"
         >
           {/* Subtle Glow */}
           <div className="absolute -bottom-10 -right-10 h-48 w-48 rounded-full bg-teal-400/20 blur-3xl pointer-events-none" />

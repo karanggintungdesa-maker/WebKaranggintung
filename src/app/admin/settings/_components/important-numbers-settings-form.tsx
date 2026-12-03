@@ -9,9 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Phone, Plus, Trash2, Shield, Heart, Landmark, Users } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ImportantNumberContact, ImportantNumbersData } from '@/lib/types';
+import { normalizePhoneToWa, setCachedVillageIdentity, getCachedVillageIdentity } from '@/lib/village-identity';
 
 const defaultContacts: ImportantNumberContact[] = [
   { id: '1', label: 'Kepala Desa', number: '082324502378', category: 'pemerintah' },
@@ -21,10 +22,10 @@ const defaultContacts: ImportantNumberContact[] = [
   { id: '5', label: 'Camat Gandrungmangu', number: '08122727683', category: 'pemerintah' },
   { id: '6', label: 'Koramil Gandrungmangu', number: '085229658988', category: 'keamanan' },
   { id: '7', label: 'Polsek Gandrungmangu', number: '083867770110', category: 'keamanan' },
-  { id: '8', label: 'Puskesmas Karangpucung', number: '082234577980', category: 'kesehatan' },
-  { id: '9', label: 'Kadus 1', number: '082138337494', category: 'wilayah' },
-  { id: '10', label: 'Kadus 2', number: '085282256678', category: 'wilayah' },
-  { id: '11', label: 'Kadus 3', number: '083113339132', category: 'wilayah' },
+  { id: '8', label: 'Puskesmas Gandrungmangu I', number: '082234577980', category: 'kesehatan' },
+  { id: '9', label: 'Kadus Tambangan', number: '082138337494', category: 'wilayah' },
+  { id: '10', label: 'Kadus Tanjungwangi', number: '085282256678', category: 'wilayah' },
+  { id: '11', label: 'Kadus Sindeh', number: '083113339132', category: 'wilayah' },
 ];
 
 export function ImportantNumbersSettingsForm() {
@@ -81,15 +82,27 @@ export function ImportantNumbersSettingsForm() {
     setIsSaving(true);
 
     try {
-      await setDoc(
-        numbersRef,
-        {
-          contacts,
-          servicePhoneNumber,
-          updatedAt: new Date().toISOString()
-        },
-        { merge: true }
-      );
+      const cleanServicePhone = servicePhoneNumber.trim();
+      const payload = {
+        contacts,
+        servicePhoneNumber: cleanServicePhone,
+        updatedAt: new Date().toISOString()
+      };
+      await setDoc(numbersRef, payload, { merge: true });
+      updateDocCache('villageProfile/importantNumbers', payload);
+
+      // Sinkronkan juga Nomor Utama Pelayanan ke Identitas Desa (teleponDesa & whatsappSiaga) agar seluruh sistem konsisten
+      if (cleanServicePhone) {
+        const waNumber = normalizePhoneToWa(cleanServicePhone);
+        const identitasRef = doc(firestore, 'villageProfile', 'identitas');
+        const identitasPatch = {
+          teleponDesa: cleanServicePhone,
+          ...(waNumber ? { whatsappSiaga: waNumber } : {}),
+        };
+        await setDoc(identitasRef, identitasPatch, { merge: true });
+        updateDocCache('villageProfile/identitas', identitasPatch);
+        setCachedVillageIdentity({ ...getCachedVillageIdentity(), ...identitasPatch });
+      }
       toast({
         title: 'Nomor Penting Disimpan',
         description: 'Seluruh nomor penting dan nomor pelayanan desa berhasil diperbarui.'
@@ -127,7 +140,7 @@ export function ImportantNumbersSettingsForm() {
           <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-1.5 sm:space-y-2">
             <Label htmlFor="service-phone" className="text-xs font-bold text-slate-800 flex items-center gap-2">
               <Phone className="h-3.5 w-3.5 text-primary" />
-              Nomor Utama Pelayanan Desa Karanggintung
+              Nomor Utama Pelayanan Desa KARANGGINTUNG
             </Label>
             <Input
               id="service-phone"
@@ -139,7 +152,7 @@ export function ImportantNumbersSettingsForm() {
               className="bg-white font-mono font-bold text-xs h-8 sm:h-9"
             />
             <p className="text-[10px] text-slate-500 font-medium">
-              Nomor ini ditampilkan di kartu banner panggilan utama halaman publik /nomor-penting.
+              Nomor ini otomatis disinkronkan ke halaman /nomor-penting, Beranda (Kontak Siaga), Footer, tombol Hubungi Siaga WhatsApp, surat, dan kop PDF.
             </p>
           </div>
 

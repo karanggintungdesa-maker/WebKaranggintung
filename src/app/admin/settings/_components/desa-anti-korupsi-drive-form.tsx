@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, FolderGit, ShieldAlert } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { antiKorupsiData } from '@/lib/desa-anti-korupsi-data';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -73,6 +73,10 @@ export function DesaAntiKorupsiDriveForm() {
         mappings: cleanedMappings,
         updatedAt: new Date(),
       }, { merge: true });
+      updateDocCache('driveSettings/desaAntiKorupsi', {
+        mappings: cleanedMappings,
+        updatedAt: new Date().toISOString(),
+      });
 
       // Update the local state with cleaned IDs
       setFolderMappings(cleanedMappings);

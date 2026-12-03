@@ -41,7 +41,7 @@ export function TrackTicket() {
           title: 'Telah Diproses',
           variant: 'default',
           icon: <CheckCircle className="h-4 w-4 text-emerald-500" />,
-          description: 'Surat pengajuan Anda telah selesai diproses dan sudah bisa diambil ke Pelayanan Desa Karanggintung pada pukul 07.00 WIB s.d 16.00 WIB (Senin s.d Jumat). Terima Kasih.'
+          description: 'Surat pengajuan Anda telah selesai diproses dan sudah bisa diambil ke Pelayanan Desa KARANGGINTUNG pada pukul 07.00 WIB s.d 16.00 WIB (Senin s.d Jumat). Terima Kasih.'
         };
       case 'pending':
       case 'processing':
@@ -62,50 +62,69 @@ export function TrackTicket() {
   }
 
   return (
-    <Card className="rounded-2xl sm:rounded-3xl border-none shadow-sm sm:shadow-md bg-white overflow-hidden">
-      <CardHeader className="p-4 sm:p-6 pb-2 sm:pb-3">
-        <CardTitle className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900 font-display">Cek Status Pengajuan</CardTitle>
-        <CardDescription className="text-xs sm:text-sm text-slate-500 font-medium">Masukkan kode tiket Anda untuk melacak progres pengajuan surat.</CardDescription>
-      </CardHeader>
-      <CardContent className="p-4 sm:p-6 pt-2 sm:pt-3">
-        <div className="flex w-full max-w-md items-center space-x-2">
-          <Input
-            type="text"
-            placeholder="Contoh: Abc123Xyz..."
-            value={ticketNumber}
-            onChange={(e) => setTicketNumber(e.target.value)}
-            disabled={isLoading}
-            onKeyUp={(e) => e.key === 'Enter' && handleSearch()}
-            className="h-9 sm:h-11 rounded-xl text-xs sm:text-sm border-slate-200"
-          />
-          <Button onClick={handleSearch} disabled={isLoading || !firestore} className="h-9 sm:h-11 rounded-xl px-3 sm:px-5 font-bold text-xs sm:text-sm shrink-0">
-            {isLoading ? <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" /> : <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-            <span className="ml-1.5 sm:ml-2">Cek Tiket</span>
-          </Button>
+    <div className="neu-card-elevated rounded-[22px] min-[400px]:rounded-[26px] sm:rounded-[36px] p-4 min-[400px]:p-5 sm:p-8 border border-white/60 dark:border-white/10">
+      <div className="space-y-1 mb-4 sm:mb-5">
+        <h3 className="text-sm min-[400px]:text-base sm:text-xl font-condensed font-black uppercase tracking-tight text-slate-900 dark:text-white">
+          Cek Status Pengajuan Tiket
+        </h3>
+        <p className="text-[11px] sm:text-sm text-stone-600 dark:text-stone-300 font-medium">
+          Masukkan kode tiket Anda untuk melacak progres pengajuan surat secara langsung.
+        </p>
+      </div>
+
+      <div>
+        <div className="flex flex-col sm:flex-row w-full max-w-xl items-stretch sm:items-center gap-2.5 sm:gap-3">
+          <div className="relative flex-1">
+            <input
+              type="text"
+              placeholder="Contoh: Abc123Xyz..."
+              value={ticketNumber}
+              onChange={(e) => setTicketNumber(e.target.value)}
+              disabled={isLoading}
+              onKeyUp={(e) => e.key === 'Enter' && handleSearch()}
+              className="w-full h-11 sm:h-12 px-4 sm:px-5 rounded-full text-xs sm:text-sm neu-inset text-slate-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-stone-500 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700/50 dark:focus:ring-[#10b981]/50"
+            />
+          </div>
+          <button
+            onClick={handleSearch}
+            disabled={isLoading || !firestore}
+            className="neu-btn-dark h-11 sm:h-12 rounded-full px-5 sm:px-6 font-bold uppercase tracking-wider text-xs sm:text-sm shrink-0 flex items-center justify-center gap-2 hover:opacity-90 transition-opacity border-0"
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-emerald-400" /> : <Search className="h-4 w-4 text-emerald-400" />}
+            <span>Cek Tiket</span>
+          </button>
         </div>
 
         {searchResult && (
-          <div className="mt-4 sm:mt-6">
+          <div className="mt-4 sm:mt-5">
             {searchResult === 'not_found' ? (
-              <Alert variant="destructive" className="rounded-xl">
-                <Info className="h-4 w-4" />
-                <AlertTitle className="text-xs sm:text-sm font-bold">Tidak Ditemukan</AlertTitle>
-                <AlertDescription className="text-[11px] sm:text-xs">
-                  Kode tiket tidak ditemukan. Pastikan Anda memasukkan kode yang benar.
-                </AlertDescription>
-              </Alert>
+              <div className="neu-inset rounded-2xl p-4 border border-rose-500/30 bg-rose-500/10 flex items-start gap-3">
+                <Info className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-rose-950">Tidak Ditemukan</p>
+                  <p className="text-[11px] sm:text-xs text-rose-800 leading-relaxed">
+                    Kode tiket tidak ditemukan. Pastikan Anda memasukkan kode yang benar.
+                  </p>
+                </div>
+              </div>
             ) : (
-              <Alert variant={getStatusInfo(searchResult.status).variant as 'default' | 'destructive'} className="rounded-xl">
-                {getStatusInfo(searchResult.status).icon}
-                <AlertTitle className="text-xs sm:text-sm font-bold">{getStatusInfo(searchResult.status).title}</AlertTitle>
-                <AlertDescription className="text-[11px] sm:text-xs leading-relaxed">
-                  {getStatusInfo(searchResult.status).description}
-                </AlertDescription>
-              </Alert>
+              <div className="neu-inset rounded-2xl p-4 border border-emerald-500/30 bg-emerald-500/10 flex items-start gap-3">
+                <div className="mt-0.5 shrink-0">
+                  {getStatusInfo(searchResult.status).icon}
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-emerald-950">
+                    {getStatusInfo(searchResult.status).title}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-emerald-900 leading-relaxed">
+                    {getStatusInfo(searchResult.status).description}
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

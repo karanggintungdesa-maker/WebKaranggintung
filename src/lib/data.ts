@@ -2,6 +2,10 @@ import type { Announcement, Complaint, LetterSubmission } from './types';
 
 export const letterTypes = [
   'Surat Keterangan Umum',
+  'Surat Pengantar Nikah (N-1 - N-4)',
+  'Surat Keterangan Beda Nama',
+  'Surat Keterangan Penghasilan Orang Tua',
+  'Surat Pengantar Kehilangan',
   'Surat Keterangan Tidak Mampu',
   'Surat Pengantar SKCK',
   'Surat Pengantar Pindah',
@@ -14,7 +18,12 @@ export const letterTypes = [
   'Surat Keterangan Moyang',
   'Surat Keterangan Pemakaman',
   'Surat Keterangan Wali',
-  'Surat Keterangan Reaktivasi BPJS Kesehatan',
+  'Surat Pernyataan Penguasaan Fisik Bidang Tanah (SPORADIK)',
+  'Surat Keterangan Kepemilikan Tanah',
+  'Surat Keterangan Jual Beli',
+  'Surat Keterangan Domisili Usaha',
+  'Surat Izin Keluarga (Bekerja / Merantau)',
+  'Surat Keterangan Jalan',
   'Surat Pengantar Umum',
 ];
 

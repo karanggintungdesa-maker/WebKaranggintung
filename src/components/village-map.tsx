@@ -22,12 +22,12 @@ const Popup = dynamic(
   { ssr: false }
 ) as any;
 
-export function VillageMap() {
+export function VillageMap({ lat = -7.4584795, lng = 108.8565081 }: { lat?: number; lng?: number } = {}) {
   const [isClient, setIsClient] = useState(false);
   const [leafletInstance, setLeafletInstance] = useState<any>(null);
 
   // Koordinat Desa Karanggintung, Gandrungmangu, Cilacap
-  const center: [number, number] = [-7.4584795, 108.8565081];
+  const center: [number, number] = [lat, lng];
   const zoom = 15;
 
   useEffect(() => {

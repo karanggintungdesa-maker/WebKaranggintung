@@ -1,6 +1,8 @@
 'use client';
+
 import { LetterSubmission } from '@/lib/types';
-import { PrintLayout, formatTTL, toProperCase, formatFullDate } from './print-layout';
+import { useVillageIdentity } from '@/lib/village-identity';
+import { PrintLayout, formatTTL, toProperCase, formatFullDate, formatGender } from './print-layout';
 
 /**
  * Custom data row for the Death Certificate template.
@@ -12,12 +14,12 @@ const CustomDataRow = ({ label, value, indent = false }: { label: string; value?
 
   if (typeof displayValue === 'string') {
     const lowerLabel = label.toLowerCase();
-    if (
+    if (lowerLabel.includes('kelamin') || lowerLabel.includes('gender')) {
+      displayValue = formatGender(displayValue);
+    } else if (
       lowerLabel.includes('nama') ||
       lowerLabel.includes('alamat') ||
       lowerLabel.includes('tempat') ||
-      lowerLabel.includes('tgl lahir') ||
-      lowerLabel.includes('tanggal lahir') ||
       lowerLabel.includes('pekerjaan')
     ) {
       displayValue = toProperCase(displayValue);
@@ -25,93 +27,239 @@ const CustomDataRow = ({ label, value, indent = false }: { label: string; value?
   }
 
   return (
-    <tr>
-      <td className={`py-0.5 align-top ${indent ? 'pl-8 w-[35%]' : 'w-[30%]'}`}>{label}</td>
-      <td className="w-[2%] py-0.5 align-top text-center">{colon}</td>
-      <td className="w-[68%] py-0.5 align-top pl-1">{displayValue}</td>
+    <tr className="leading-tight">
+      <td className={`py-[1px] align-top text-[11pt] ${indent ? 'pl-4 w-[33%]' : 'w-[30%]'}`}>{label}</td>
+      <td className="w-[2%] py-[1px] align-top text-center text-[11pt]">{colon}</td>
+      <td className="w-[68%] py-[1px] align-top pl-1 text-[11pt]">{displayValue}</td>
     </tr>
   );
 };
 
 export function KematianPrintTemplate({ submission }: { submission: LetterSubmission }) {
+  const { identity } = useVillageIdentity();
   const { formData } = submission;
 
+  const pages = [
+    // ========================================================
+    // LEMBAR I: SURAT KETERANGAN KEMATIAN DESA RESMI (TUNTAS 1 LEMBAR)
+    // ========================================================
+    {
+      showKop: true,
+      title: 'SURAT KETERANGAN KEMATIAN',
+      subtitle: `Nomor : ${submission.documentNumber}`,
+      content: (
+        <div className="space-y-2 text-justify text-[11pt] leading-snug">
+          <p className="mt-1 leading-normal text-[11pt]">
+            Yang bertanda tangan di bawah ini Kepala Desa KARANGGINTUNG, Kecamatan
+            Gandrungmangu, Kabupaten Cilacap, menerangkan dengan sebenarnya bahwa :
+          </p>
+
+          <table className="border-collapse w-full text-[11pt]">
+            <tbody>
+              <tr>
+                <td colSpan={3} className="pt-1 pb-0.5 font-bold border-b text-slate-900 uppercase tracking-wide text-[11pt]">
+                  I. DATA JENAZAH (ALMARHUM / ALMARHUMAH)
+                </td>
+              </tr>
+              <CustomDataRow label="1. Nama Lengkap" value={formData.name} />
+              <CustomDataRow label="2. NIK Jenazah" value={formData.nik} />
+              <CustomDataRow label="3. Jenis Kelamin" value={formData.gender} />
+              <CustomDataRow label="4. Tempat / Tanggal Lahir" value={formatTTL(formData.placeOfBirth, formData.birthDate)} />
+              <CustomDataRow label="5. Umur Saat Meninggal" value={formData.age ? `${formData.age} Tahun` : '-'} />
+              <CustomDataRow label="6. Agama / Kewarganegaraan" value={`${formData.religion || 'Islam'} / WNI`} />
+              <CustomDataRow label="7. Pekerjaan Terakhir" value={formData.occupation || formData.job || '-'} />
+              <CustomDataRow label="8. Alamat Duka" value={`${formData.address}, RT ${formData.rt || '00'} / RW ${formData.rw || '00'}, Desa KARANGGINTUNG`} />
+
+              <tr>
+                <td colSpan={3} className="pt-1.5 pb-0.5 font-bold border-b text-slate-900 uppercase tracking-wide text-[11pt]">
+                  II. PERISTIWA KEMATIAN
+                </td>
+              </tr>
+              <CustomDataRow label="1. Hari / Tanggal Kematian" value={formatFullDate(formData.deathDate)} />
+              <CustomDataRow label="2. Waktu / Jam Kematian" value={formData.deathTime ? `${formData.deathTime} WIB` : '-'} />
+              <CustomDataRow label="3. Tempat Meninggal" value={formData.deathLocation || 'Rumah Duka'} />
+              <CustomDataRow label="4. Penyebab Kematian" value={formData.deathCause || 'Sakit Biasa / Usia Lanjut'} />
+              <CustomDataRow label="5. Yang Menerangkan Kematian" value={formData.whoExplains || 'Dokter / Tenaga Medis / Pamong Desa'} />
+
+              <tr>
+                <td colSpan={3} className="pt-1.5 pb-0.5 font-bold border-b text-slate-900 uppercase tracking-wide text-[11pt]">
+                  III. KETERANGAN KELUARGA & PELAPOR
+                </td>
+              </tr>
+              <CustomDataRow label="1. Nama Orang Tua Kandung" value={`Ayah: ${toProperCase(formData.fatherName || '-')} / Ibu: ${toProperCase(formData.motherName || '-')}`} />
+              <CustomDataRow label="2. Nama Pelapor Kematian" value={`${toProperCase(formData.reporterName || '-')} (NIK: ${formData.reporterNik || '-'})`} />
+              <CustomDataRow label="3. Hubungan dengan Jenazah" value={formData.reporterRelation || 'Keluarga Kandung / Ahli Waris'} />
+            </tbody>
+          </table>
+
+          <p className="mt-2 text-justify leading-normal text-[11pt]">
+            Surat keterangan ini diterbitkan berdasarkan laporan yang sebenarnya dari pihak pelapor dan dipergunakan sebagai kelengkapan pengurusan administrasi kependudukan / pelaporan Akta Kematian pada Dinas Kependudukan dan Pencatatan Sipil.
+          </p>
+
+          <p className="mt-1 text-justify leading-normal text-[11pt]">
+            Demikian Surat Keterangan Kematian ini dibuat dengan sebenarnya dan dapat dipergunakan sebagaimana mestinya.
+          </p>
+        </div>
+      ),
+      pageNumber: 1,
+      totalPages: 2,
+      showSignatures: true,
+      inlineSignatures: true,
+    },
+
+    // ========================================================
+    // LEMBAR II: LAMPIRAN FORMULIR PELAPORAN KEMATIAN (F-2.01 DUKCAPIL)
+    // ========================================================
+    {
+      showKop: false,
+      title: 'FORMULIR PELAPORAN PENCATATAN SIPIL KEMATIAN (F-2.01)',
+      subtitle: 'DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL KABUPATEN CILACAP',
+      content: (
+        <div className="space-y-2.5 text-[9.5pt] leading-tight">
+          <div className="flex justify-between items-center border-b pb-1 text-[8.5pt] font-mono">
+            <span>PROVINSI: JAWA TENGAH (33) | KABUPATEN: CILACAP (01) | KECAMATAN: GANDRUNGMANGU (10) | DESA: KARANGGINTUNG (2011)</span>
+            <span className="font-bold border border-black px-2 py-0.5">FORMULIR F-2.01</span>
+          </div>
+
+          <p className="text-justify text-[9pt] leading-normal italic">
+            Formulir ini merupakan lampiran resmi Surat Keterangan Kematian Desa untuk pelaporan penerbitan Akta Kematian pada Dinas Kependudukan dan Pencatatan Sipil sesuai Permendagri No. 108/2019:
+          </p>
+
+          <table className="border-collapse w-full border border-black text-[9pt]">
+            <tbody>
+              <tr className="bg-slate-100 font-bold">
+                <td colSpan={4} className="p-1 border border-black uppercase">I. DATA ALMARHUM / ALMARHUMAH</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black w-[24%] font-medium">Nama Jenazah</td>
+                <td className="p-1 border border-black w-[36%] font-bold">{toProperCase(formData.name)}</td>
+                <td className="p-1 border border-black w-[18%] font-medium">Jenis Kelamin</td>
+                <td className="p-1 border border-black w-[22%]">{formatGender(formData.gender)}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">NIK Jenazah</td>
+                <td className="p-1 border border-black font-mono">{formData.nik}</td>
+                <td className="p-1 border border-black font-medium">Nomor Kartu Keluarga</td>
+                <td className="p-1 border border-black font-mono">{formData.kkNumber || '-'}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Tempat / Tgl Lahir</td>
+                <td className="p-1 border border-black">{formatTTL(formData.placeOfBirth, formData.birthDate)}</td>
+                <td className="p-1 border border-black font-medium">Umur / Agama</td>
+                <td className="p-1 border border-black">{formData.age ? `${formData.age} Th` : '-'} / {formData.religion || 'Islam'}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Alamat Jenazah</td>
+                <td colSpan={3} className="p-1 border border-black">{formData.address}, Desa KARANGGINTUNG</td>
+              </tr>
+
+              <tr className="bg-slate-100 font-bold">
+                <td colSpan={4} className="p-1 border border-black uppercase">II. PERISTIWA KEMATIAN</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Hari / Tgl Kematian</td>
+                <td className="p-1 border border-black">{formatFullDate(formData.deathDate)}</td>
+                <td className="p-1 border border-black font-medium">Pukul / Waktu</td>
+                <td className="p-1 border border-black">{formData.deathTime ? `${formData.deathTime} WIB` : '-'}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Tempat Kematian</td>
+                <td className="p-1 border border-black">{formData.deathLocation || 'Rumah Duka'}</td>
+                <td className="p-1 border border-black font-medium">Sebab Kematian</td>
+                <td className="p-1 border border-black">{formData.deathCause || 'Sakit / Usia Lanjut'}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Yang Menerangkan</td>
+                <td colSpan={3} className="p-1 border border-black">{formData.whoExplains || 'Dokter / Tenaga Kesehatan / Kepala Desa'}</td>
+              </tr>
+
+              <tr className="bg-slate-100 font-bold">
+                <td colSpan={4} className="p-1 border border-black uppercase">III. DATA ORANG TUA JENAZAH</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Nama Ayah Kandung</td>
+                <td className="p-1 border border-black">{toProperCase(formData.fatherName || '-')}</td>
+                <td className="p-1 border border-black font-medium">NIK Ayah</td>
+                <td className="p-1 border border-black font-mono">{formData.fatherNik || '-'}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Nama Ibu Kandung</td>
+                <td className="p-1 border border-black">{toProperCase(formData.motherName || '-')}</td>
+                <td className="p-1 border border-black font-medium">NIK Ibu</td>
+                <td className="p-1 border border-black font-mono">{formData.motherNik || '-'}</td>
+              </tr>
+
+              <tr className="bg-slate-100 font-bold">
+                <td colSpan={4} className="p-1 border border-black uppercase">IV. DATA PELAPOR & SAKSI KEMATIAN</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Nama Pelapor</td>
+                <td className="p-1 border border-black font-semibold">{toProperCase(formData.reporterName)}</td>
+                <td className="p-1 border border-black font-medium">NIK Pelapor</td>
+                <td className="p-1 border border-black font-mono">{formData.reporterNik}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Pekerjaan & Alamat</td>
+                <td colSpan={3} className="p-1 border border-black">{formData.reporterJob || 'Wiraswasta'} — {formData.reporterAddress || formData.address}</td>
+              </tr>
+              <tr>
+                <td className="p-1 border border-black font-medium">Saksi I</td>
+                <td className="p-1 border border-black">{toProperCase(formData.witness1Name)} (NIK: {formData.witness1Nik})</td>
+                <td className="p-1 border border-black font-medium">Saksi II</td>
+                <td className="p-1 border border-black">{toProperCase(formData.witness2Name)} (NIK: {formData.witness2Nik})</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p className="text-justify text-[8.5pt] leading-tight italic pt-0.5">
+            Surat Pernyataan / Formulir F-2.01 ini dibuat dengan sadar dan sebenar-benarnya tanpa paksaan. Apabila di kemudian hari data yang disampaikan terbukti tidak benar, kami bersedia dituntut sesuai hukum yang berlaku.
+          </p>
+
+          {/* Tanda Tangan 4 Kolom Sesuai Formulir F-2.01 OpenSID */}
+          <div className="pt-3 grid grid-cols-4 text-center text-[8.5pt]">
+            <div className="space-y-12">
+              <p>Saksi I,</p>
+              <div>
+                <p className="font-bold underline uppercase">{formData.witness1Name || 'Saksi I'}</p>
+                <p className="text-[7.5pt] text-slate-500 font-mono">NIK: {formData.witness1Nik || '-'}</p>
+              </div>
+            </div>
+            <div className="space-y-12">
+              <p>Saksi II,</p>
+              <div>
+                <p className="font-bold underline uppercase">{formData.witness2Name || 'Saksi II'}</p>
+                <p className="text-[7.5pt] text-slate-500 font-mono">NIK: {formData.witness2Nik || '-'}</p>
+              </div>
+            </div>
+            <div className="space-y-12">
+              <p>Pelapor,</p>
+              <div>
+                <p className="font-bold underline uppercase">{formData.reporterName || formData.name}</p>
+                <p className="text-[7.5pt] text-slate-500 font-mono">NIK: {formData.reporterNik || formData.nik}</p>
+              </div>
+            </div>
+            <div className="space-y-12">
+              <p>Kepala Desa KARANGGINTUNG,</p>
+              <div>
+                <p className="font-bold underline uppercase">{identity.namaKepalaDesa.toUpperCase()}</p>
+                <p className="text-[7.5pt] text-slate-500"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ),
+      showSignatures: false,
+      pageNumber: 2,
+      totalPages: 2,
+    },
+  ];
+
   return (
-    <PrintLayout submission={submission} requesterLabel="Pelapor" reverseSignatures={true}>
-      <p className="mt-6 text-justify leading-relaxed">
-        Yang bertanda tangan di bawah ini Kepala Desa Karanggintung, Kecamatan
-        Gandrungmangu, Kabupaten Cilacap, menerangkan dengan sesungguhnya bahwa :
-      </p>
-
-      <table className="mt-4 border-collapse w-full text-sm">
-        <tbody>
-          <CustomDataRow label="Nama Kepala Keluarga" value={formData.kkHead} />
-          <CustomDataRow label="Nomor KK" value={formData.kkNumber} />
-
-          <tr><td colSpan={3} className="pt-4 font-bold border-b">DATA JENAZAH</td></tr>
-          <CustomDataRow label="Nama Jenazah" value={formData.name} />
-          <CustomDataRow label="NIK Jenazah" value={formData.nik} />
-          <CustomDataRow label="Jenis Kelamin" value={formData.gender} />
-          <CustomDataRow label="Tempat / Tgl Lahir" value={formatTTL(formData.placeOfBirth, formData.birthDate)} />
-          <CustomDataRow label="Umur" value={`${formData.age} Tahun`} />
-          <CustomDataRow label="Agama" value={formData.religion} />
-          <CustomDataRow label="Pekerjaan" value={formData.occupation} />
-          <CustomDataRow label="Alamat" value={formData.address} />
-          <CustomDataRow label="Anak Ke" value={formData.anakKe} />
-
-          <tr><td colSpan={3} className="pt-4 font-bold border-b">KEJADIAN KEMATIAN</td></tr>
-          <CustomDataRow label="Hari / Tanggal" value={formatFullDate(formData.deathDate)} />
-          <CustomDataRow label="Pukul" value={formData.deathTime} />
-          <CustomDataRow label="Sebab Kematian" value={formData.deathCause} />
-          <CustomDataRow label="Tempat Kematian" value={formData.deathLocation} />
-          <CustomDataRow label="Yang Menerangkan" value={formData.whoExplains} />
-
-          <tr><td colSpan={3} className="pt-4 font-bold border-b">DATA ORANG TUA JENAZAH</td></tr>
-          <CustomDataRow label="AYAH" value={null} />
-          <CustomDataRow label="Nama Ayah" value={formData.fatherName} indent />
-          <CustomDataRow label="NIK Ayah" value={formData.fatherNik || '-'} indent />
-          <CustomDataRow label="TTL Ayah" value={formatTTL(formData.fatherPlaceOfBirth || '', formData.fatherBirthDate || '')} indent />
-          <CustomDataRow label="Pekerjaan Ayah" value={formData.fatherJob || '-'} indent />
-          <CustomDataRow label="Alamat Ayah" value={formData.fatherAddress || '-'} indent />
-
-          <CustomDataRow label="IBU" value={null} />
-          <CustomDataRow label="Nama Ibu" value={formData.motherName} indent />
-          <CustomDataRow label="NIK Ibu" value={formData.motherNik || '-'} indent />
-          <CustomDataRow label="TTL Ibu" value={formatTTL(formData.motherPlaceOfBirth || '', formData.motherBirthDate || '')} indent />
-          <CustomDataRow label="Pekerjaan Ibu" value={formData.motherJob || '-'} indent />
-          <CustomDataRow label="Alamat Ibu" value={formData.motherAddress || '-'} indent />
-        </tbody>
-      </table>
-
-      {/* Force page break for Reporter and Witnesses section */}
-      <div style={{ breakBefore: 'page' }} className="print:pt-8"></div>
-
-      <table className="mt-4 border-collapse w-full text-sm">
-        <tbody>
-          <tr><td colSpan={3} className="pt-4 font-bold border-b">PELAPOR & SAKSI</td></tr>
-          <CustomDataRow label="PELAPOR" value={formData.reporterName} />
-          <CustomDataRow label="NIK Pelapor" value={formData.reporterNik} indent />
-          <CustomDataRow label="TTL Pelapor" value={formatTTL(formData.reporterPlaceOfBirth, formData.reporterBirthDate)} indent />
-          <CustomDataRow label="Pekerjaan Pelapor" value={formData.reporterJob} indent />
-          <CustomDataRow label="Alamat Pelapor" value={formData.reporterAddress} indent />
-
-          <CustomDataRow label="SAKSI I" value={formData.witness1Name} />
-          <CustomDataRow label="NIK Saksi I" value={formData.witness1Nik} indent />
-          <CustomDataRow label="TTL Saksi I" value={formatTTL(formData.witness1PlaceOfBirth, formData.witness1BirthDate)} indent />
-          <CustomDataRow label="Pekerjaan Saksi I" value={formData.witness1Job} indent />
-          <CustomDataRow label="Alamat Saksi I" value={formData.witness1Address} indent />
-
-          <CustomDataRow label="SAKSI II" value={formData.witness2Name} />
-          <CustomDataRow label="NIK Saksi II" value={formData.witness2Nik} indent />
-          <CustomDataRow label="TTL Saksi II" value={formatTTL(formData.witness2PlaceOfBirth, formData.witness2BirthDate)} indent />
-          <CustomDataRow label="Pekerjaan Saksi II" value={formData.witness2Job} indent />
-          <CustomDataRow label="Alamat Saksi II" value={formData.witness2Address} indent />
-        </tbody>
-      </table>
-
-      <p className="mt-6 text-justify leading-relaxed">
-        Demikian Surat Keterangan Kematian ini dibuat dengan sebenarnya untuk dapat digunakan sebagaimana mestinya.
-      </p>
-    </PrintLayout>
+    <PrintLayout
+      submission={submission}
+      requesterLabel="Pelapor"
+      reverseSignatures={true}
+      pages={pages}
+    />
   );
 }

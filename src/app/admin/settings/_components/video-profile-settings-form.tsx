@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Video } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VillageProfileInfo } from '@/lib/types';
 
@@ -38,6 +38,7 @@ export function VideoProfileSettingsForm() {
 
     try {
       await setDoc(profileRef, { youtubeVideoUrl }, { merge: true });
+      updateDocCache('villageProfile/default', { youtubeVideoUrl });
       toast({ title: 'Tautan Video Disimpan', description: 'Link video profil desa telah diperbarui.' });
     } catch (error) {
       console.error('Error saving village profile video URL:', error);

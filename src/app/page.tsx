@@ -16,7 +16,7 @@ import { BackgroundPattern } from '@/components/landing/BackgroundPattern';
 
 export default function LandingPage() {
   return (
-    <div className="relative flex min-h-screen flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
+    <div className="relative flex min-h-screen flex-col bg-[#F7F9F8] neu-canvas text-slate-900 overflow-x-hidden">
       <BackgroundPattern />
       <Header />
       <main className="relative">

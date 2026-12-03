@@ -5,43 +5,44 @@ import { PrintLayout, DataRow, formatTTL, formatFullDate } from './print-layout'
 export function PemakamanPrintTemplate({ submission }: { submission: LetterSubmission }) {
   const { formData } = submission;
 
+  const deathDateStr = formData.hari_dan_tanggal_kematian || formatFullDate(formData.deathDate);
+  const burialDateStr = formData.hari_dan_tanggal_pemakaman || formatFullDate(formData.burialDate || formData.deathDate);
+
   return (
     <PrintLayout submission={submission} hideRequesterSignature={true}>
-      <p className="mt-8 text-justify leading-relaxed">
-        Yang bertanda tangan di bawah ini Kepala Desa Karanggintung, Kecamatan
-        Gandrungmangu, Kabupaten Cilacap, menerangkan dengan sebenarnya bahwa:
+      <p className="mt-2 text-justify leading-normal">
+        Yang bertanda tangan di bawah ini Kepala Desa KARANGGINTUNG, menerangkan bahwa :
       </p>
 
-      <table className="mt-4 border-collapse w-full">
+      <table className="mt-2 border-collapse w-full">
         <tbody>
-          <DataRow label="NIK" value={formData.nik} />
-          <DataRow label="Nama Lengkap" value={formData.name} />
-          <DataRow label="Tempat / Tgl lahir" value={formatTTL(formData.birthPlace, formData.birthDate)} />
-          <DataRow label="Agama" value={formData.religion} />
-          <DataRow label="Jenis Kelamin" value={formData.gender} />
-          <DataRow label="Status Perkawinan" value={formData.maritalStatus} />
-          <DataRow label="Pekerjaan" value={formData.job} />
-          <DataRow label="Kewarganegaraan" value={formData.nationality} />
-          <DataRow label="Alamat" value={formData.address} />
+          <DataRow compact="tight" label="Nama" value={formData.name} />
+          <DataRow compact="tight" label="Tempat Tanggal Lahir" value={formatTTL(formData.birthPlace, formData.birthDate)} />
+          <DataRow compact="tight" label="Jenis Kelamin" value={formData.gender} />
+          <DataRow compact="tight" label="Alamat" value={formData.address} />
+          <DataRow compact="tight" label="Agama" value={formData.religion || 'Islam'} />
+          <DataRow compact="tight" label="Pekerjaan" value={formData.job || 'Pensiunan'} />
+          <DataRow compact="tight" label="Nomor KK" value={formData.noKk || formData.no_kk || '-'} />
+          <DataRow compact="tight" label="Nomor NIK" value={formData.nik} />
         </tbody>
       </table>
 
-      <p className="mt-6 text-justify font-bold">
-        Tersebut di atas benar-benar telah meninggal dunia pada:
+      <p className="mt-3 text-justify leading-normal font-bold">
+        Bahwa orang tersebut di atas adalah benar telah Meninggal Dunia :
       </p>
 
-      <table className="mt-4 border-collapse w-full">
+      <table className="mt-2 border-collapse w-full">
         <tbody>
-          <DataRow label="Hari / Tanggal" value={formatFullDate(formData.deathDate)} />
-          <DataRow label="Jam" value={formData.deathTime} />
-          <DataRow label="Tempat Kematian" value={formData.deathLocation} />
-          <DataRow label="Sebab Kematian" value={formData.deathCause} />
-          <DataRow label="Dimakamkan di" value={formData.burialLocation} />
+          <DataRow compact="tight" label="Hari & Tanggal" value={deathDateStr} />
+          <DataRow compact="tight" label="Waktu Meninggal" value={formData.deathTime || '09.00 WIB'} />
+          <DataRow compact="tight" label="Dimakamkan pada" value={burialDateStr} />
+          <DataRow compact="tight" label="Waktu Pemakaman" value={formData.burialTime || formData.jam_pemakaman || '13.00 WIB'} />
+          <DataRow compact="tight" label="Tempat" value={formData.burialLocation || formData.tempat_pemakaman || 'Pemakaman Islam Desa KARANGGINTUNG'} />
         </tbody>
       </table>
 
-      <p className="mt-6 text-justify leading-relaxed">
-        Demikian surat keterangan ini dibuat dengan sebenarnya agar dapat digunakan seperlunya.
+      <p className="mt-4 text-justify leading-normal">
+        Demikian Surat Keterangan ini diterbitkan agar digunakan sebagaimana mestinya.
       </p>
     </PrintLayout>
   );

@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Upload, User, Image as ImageIcon } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { updateDocCache } from '@/firebase/firestore/use-doc';
 import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
 import { VillageProfileInfo } from '@/lib/types';
@@ -79,6 +80,7 @@ export function AccompanyingImageSettingsForm() {
 
     try {
       await setDoc(profileRef, { imageUrl }, { merge: true });
+      updateDocCache('villageProfile/default', { imageUrl });
       toast({
         title: 'Gambar Pendamping Berhasil Disimpan',
         description: 'Gambar pendamping desa telah berhasil diperbarui.',
@@ -232,6 +234,7 @@ export function PengaduanImageSettingsForm() {
 
     try {
       await setDoc(profileRef, { pengaduanImageUrl }, { merge: true });
+      updateDocCache('villageProfile/default', { pengaduanImageUrl });
       toast({
         title: 'Gambar Pengaduan Berhasil Disimpan',
         description: 'Gambar Pengaduan Masyarakat telah berhasil diperbarui.',
@@ -385,6 +388,7 @@ export function KadesPhotoSettingsForm() {
 
     try {
       await setDoc(profileRef, { kadesPhotoUrl }, { merge: true });
+      updateDocCache('villageProfile/default', { kadesPhotoUrl });
       toast({
         title: 'Foto Kades Berhasil Disimpan',
         description: 'Foto Kepala Desa telah berhasil diperbarui.',

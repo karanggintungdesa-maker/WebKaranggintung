@@ -62,7 +62,7 @@ export function NewsSection() {
             <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-600" />
             Pusat Informasi & Kabar Terkini
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 font-display">
+          <h2 className="text-2xl sm:text-4xl font-hero font-extrabold tracking-tight text-slate-900">
             Kabar & Berita Desa
           </h2>
           <p className="text-xs sm:text-lg text-slate-600 leading-relaxed">
@@ -104,8 +104,8 @@ export function NewsSection() {
             {duplicatedNews.map((item, idx) => (
               <motion.article
                 key={`${item.id}-${idx}`}
-                className="w-[210px] min-[380px]:w-[230px] sm:w-[380px] shrink-0 group overflow-hidden rounded-xl sm:rounded-[2.25rem] border border-slate-200/80 bg-white/95 backdrop-blur-sm shadow-xs sm:shadow-md hover:shadow-2xl transition-all duration-300 flex flex-col justify-between"
-                whileHover={{ y: -6 }}
+                className="w-[210px] min-[380px]:w-[230px] sm:w-[380px] shrink-0 group overflow-hidden rounded-xl sm:rounded-3xl border border-slate-200/80 bg-white shadow-civic-sm hover:shadow-civic-lg hover:border-emerald-600/25 transition-[box-shadow,border-color] duration-300 flex flex-col justify-between"
+                whileHover={{ y: -4 }}
               >
                 <div>
                   <div className="relative h-28 min-[380px]:h-32 sm:h-48 overflow-hidden bg-slate-100">

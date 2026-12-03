@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Receipt, CheckCircle2, AlertCircle, ExternalLink, HelpCircle } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { PbbSettings } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -44,12 +44,14 @@ export function PbbSettingsForm() {
 
     setIsSaving(true);
     try {
-      await setDoc(doc(firestore, 'villageProfile', 'pbbSettings'), {
+      const payload = {
         scriptUrl: scriptUrl.trim(),
         sheetName: sheetName.trim() || 'BNBA PBB 26',
         contactWhatsApp: contactWhatsApp.trim(),
         updatedAt: new Date().toISOString(),
-      }, { merge: true });
+      };
+      await setDoc(doc(firestore, 'villageProfile', 'pbbSettings'), payload, { merge: true });
+      updateDocCache('villageProfile/pbbSettings', payload);
 
       toast({
         title: 'Pengaturan Berhasil Disimpan',
@@ -223,11 +225,10 @@ export function PbbSettingsForm() {
           </div>
 
           {testResult && (
-            <div className={`p-2.5 sm:p-3 rounded-xl text-xs flex items-center gap-2 border ${
-              testResult.success
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border-rose-200'
-            }`}>
+            <div className={`p-2.5 sm:p-3 rounded-xl text-xs flex items-center gap-2 border ${testResult.success
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border-rose-200'
+              }`}>
               {testResult.success ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />}
               <span className="text-[11px] sm:text-xs">{testResult.message}</span>
             </div>

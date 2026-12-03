@@ -8,7 +8,7 @@ import { doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Users, Home, MapPin, Layers, Sparkles, Activity, PieChart as PieIcon, BarChart2 } from 'lucide-react';
 
-const COLORS = ['#059669', '#0284c7', '#14b8a6', '#f59e0b', '#8b5cf6'];
+const COLORS = ['#059669', '#0D9488', '#0284C7', '#D97706', '#6366F1'];
 
 interface StatisticsChartsProps {
   statsDoc?: any;
@@ -19,14 +19,14 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     const dataObj = payload[0].payload;
     return (
-      <div className="rounded-2xl border border-white/20 bg-slate-900/95 p-4 shadow-xl backdrop-blur-md text-white text-xs space-y-1 z-50">
-        <p className="font-bold uppercase tracking-wider text-slate-300">{label || dataObj?.name || payload[0].name}</p>
-        <p className="text-lg font-black font-mono text-emerald-400">
-          {Number(payload[0].value).toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-300">jiwa</span>
+      <div className="rounded-xl border border-emerald-500/25 bg-[#05231F]/95 px-4 py-3 shadow-civic-lg backdrop-blur-md text-white text-xs space-y-1 z-50">
+        <p className="font-hero font-bold uppercase tracking-wider text-emerald-300/90 text-[11px]">{label || dataObj?.name || payload[0].name}</p>
+        <p className="text-lg font-extrabold font-mono tabular-nums text-white">
+          {Number(payload[0].value).toLocaleString('id-ID')} <span className="text-xs font-sans font-normal text-emerald-200/80">jiwa</span>
         </p>
         {dataObj?.pct && (
-          <p className="text-[11px] font-semibold text-emerald-300/90">
-            Proporsi: {dataObj.pct}
+          <p className="text-[11px] font-semibold text-emerald-300">
+            Proporsi: <span className="font-mono tabular-nums">{dataObj.pct}</span>
           </p>
         )}
       </div>

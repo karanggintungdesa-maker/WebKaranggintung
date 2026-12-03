@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Trash2, Upload, Plus, ExternalLink, ArrowUp, ArrowDown, ImageIcon } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { FooterLogosInfo, FooterLogoItem } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
@@ -345,6 +345,7 @@ export function FooterLogosSettingsForm() {
       };
 
       await setDoc(footerLogosRef, payload, { merge: true });
+      updateDocCache('footerLogos/default', payload);
       toast({
         title: 'Logo Berhasil Disimpan',
         description: `${validItems.length} logo mitra telah diperbarui di banner atas footer.`,

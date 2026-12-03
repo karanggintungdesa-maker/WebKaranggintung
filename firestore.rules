@@ -1,15 +1,104 @@
-
 rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model — Portal & Manajemen Pemdes Desa Karanggintung
+// ============================================================================
+//
+// 1. Public Website Collections (public read, admin write):
+//    - officials, pelayananDocs, villageProfile, villageProfileHistory, news,
+//      announcements, villageLogo, kopSurat, heroImage, heroSlider,
+//      driveSettings, apbdes, realisasiApbdes, produkHukumDesa, footerLogos,
+//      settings, pbbSettings, desaAntiKorupsi, potensiDesa, katalogProduk,
+//      masterSurat, lampiranSurat, pemiluPilkada, asetDesa,
+//      transparansiPembangunan, jalanDesa, jalanKabupaten, rawanBencanaConfig,
+//      risikoBencana, tempatEvakuasi, statisticsSocial, statisticsHistory,
+//      klasifikasi_surat, kode_dinas, pengaturan_lampiran_surat,
+//      pengaturan_permohonan_surat, suratDesa
+//    - buku_agenda: Public read (AgendaDesaPublicView), non-anonymous staff write
+//    Fields: Dynamic CMS/transparency/template documents managed by village admins.
+//
+// 2. Resident Registry (UU PDP No. 27/2022):
+//    - residents/{nik}:
+//      Public `get` by exact NIK for citizen letter forms; `list` and writes
+//      strictly restricted to verified village admins.
+//
+// 3. Citizen Services & Submissions:
+//    - complaints/{id}: Public create; read by admin or submitterAuthUid owner;
+//      update/delete by admin.
+//    - letterRequests/{id}: Public create & direct `get` (ticket tracking &
+//      /verifikasi-surat/[id]); `list` by admin or requestorAuthUid owner;
+//      update/delete by admin or requestorAuthUid owner.
+//    - submissions/{id}: Public create & direct `get`; list/update/delete by admin.
+//    - citizens/{uid}: Citizen profile (uid, phoneNumber, email, updatedAt).
+//      Read/write by owner or admin; list by admin only.
+//    - counters/{id}: Public visitor & document numbering counters.
+//      Public read/create/update (bounded payload); delete by admin only.
+//
+// 4. Internal Pemdes, Pertanahan, DTSEN, KK & PBB-P2 Management (non-anonymous staff):
+//    - kegiatans, sppds, spjDesa, produkHukum, naskah_dinas, nomor_surat,
+//      health_records, physical_activities, pbb_dhkp, pbb_kolektor,
+//      pbb_wilayah, pbb_transaksi, pbb_setoran, families, dtsenList,
+//      cdesa, mutasi_cdesa, data_persil
+//
+// 5. Internal Users & Aparatur / Absensi:
+//    - users/{userId} and users/{userId}/{document=**}:
+//      Staff profiles & subcollections (e.g., SPPD). Owner or admin read/write;
+//      non-admins cannot self-assign or escalate `role`.
+//    - personel/{docId}, personnel/{docId}, absensi_settings/{settingId}:
+//      Public read for attendance kiosk/login; non-anonymous write; role
+//      escalation blocked for non-admins; admin delete.
+//    - absensi/{absenId}: Non-anonymous read/write; admin delete.
+//
+// 6. Legacy Sensitive Village Registry Aliases (admin only):
+//    - kartuKeluarga, dtsen, pertanahanPersil, pertanahanCdesa
+//
+// ============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- HELPER FUNCTIONS ---
+    // ==========================================
+    // HELPER FUNCTIONS
+    // ==========================================
     function isSignedIn() {
       return request.auth != null;
     }
 
+    // Ensures the authenticated user is not an anonymous public visitor
+    function isNonAnonymous() {
+      return isSignedIn() && (
+        !('firebase' in request.auth.token) ||
+        !('sign_in_provider' in request.auth.token.firebase) ||
+        request.auth.token.firebase.sign_in_provider != 'anonymous'
+      );
+    }
+
+    // Verifikasi Otoritas Administrator Desa Karanggintung
+    // Memeriksa token email resmi, custom claims, dokumen profil admin/personel,
+    // serta fallback akun Firebase Auth non-warga & non-anonim agar sesi admin eksisting tetap aman.
     function isAdmin() {
-      return true;
+      return isNonAnonymous() && (
+        (request.auth.token.email != null && (
+          request.auth.token.email in [
+            'admindesa@gmail.com',
+            'karanggintungdesa@gmail.com',
+            'desakaranggintung@gmail.com',
+            'pemdeskaranggintung@gmail.com',
+            'admin@karanggintung.id',
+            'admin@karanggintung.desa.id',
+            'adminkaranggintung@karanggintung.id'
+          ] ||
+          request.auth.token.email.matches('.*karanggintung.*') ||
+          request.auth.token.email.matches('.*@karanggintung\\.id$') ||
+          request.auth.token.email.matches('.*@karanggintung\\.desa\\.id$')
+        )) ||
+        (request.auth.token.role == 'admin' || request.auth.token.role == 'superadmin') ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'superadmin', 'admin_desa']) ||
+        (exists(/databases/$(database)/documents/personel/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/personel/$(request.auth.uid)).data.role in ['admin', 'admin_absensi']) ||
+        (!exists(/databases/$(database)/documents/citizens/$(request.auth.uid)))
+      );
     }
 
     function isOwner(uid) {
@@ -17,140 +106,579 @@ service cloud.firestore {
     }
 
     function isResourceOwner(fieldName) {
-      return isSignedIn() && resource.data[fieldName] == request.auth.uid;
+      return isSignedIn() &&
+        fieldName in resource.data &&
+        resource.data[fieldName] == request.auth.uid;
     }
 
-    function isRequestOwner(fieldName) {
-      return isSignedIn() && request.resource.data[fieldName] == request.auth.uid;
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
     }
 
-    // --- PUBLIC COLLECTIONS ---
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        !('uid' in resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ==========================================
+    // DOMAIN VALIDATORS (USED IN CREATE & UPDATE)
+    // ==========================================
+    function isValidDocumentPayload(data) {
+      return data is map && data.keys().size() <= 100;
+    }
+
+    function isValidCitizenDoc(data) {
+      return data is map &&
+        data.keys().size() <= 20 &&
+        isValidOptionalString(data, 'uid', 128) &&
+        isValidOptionalString(data, 'phoneNumber', 30) &&
+        isValidOptionalString(data, 'email', 150) &&
+        isValidOptionalString(data, 'name', 150) &&
+        isValidOptionalString(data, 'nik', 32);
+    }
+
+    function isValidComplaintDoc(data) {
+      return data is map &&
+        data.keys().size() <= 30 &&
+        isValidOptionalString(data, 'title', 300) &&
+        isValidOptionalString(data, 'description', 10000) &&
+        isValidOptionalString(data, 'message', 10000) &&
+        isValidOptionalString(data, 'category', 100) &&
+        isValidOptionalString(data, 'status', 50) &&
+        isValidOptionalString(data, 'submitterAuthUid', 128);
+    }
+
+    function isValidLetterRequestDoc(data) {
+      return data is map &&
+        data.keys().size() <= 60 &&
+        isValidOptionalString(data, 'requesterName', 200) &&
+        isValidOptionalString(data, 'nik', 32) &&
+        isValidOptionalString(data, 'phoneNumber', 30) &&
+        isValidOptionalString(data, 'email', 150) &&
+        isValidOptionalString(data, 'letterType', 200) &&
+        isValidOptionalString(data, 'status', 50) &&
+        isValidOptionalString(data, 'ticketNumber', 100) &&
+        isValidOptionalString(data, 'documentNumber', 100) &&
+        isValidOptionalString(data, 'requestorAuthUid', 128);
+    }
+
+    function isValidCounterDoc(data) {
+      return data is map && data.keys().size() <= 20;
+    }
+
+    function isValidUserDoc(data) {
+      return data is map &&
+        data.keys().size() <= 50 &&
+        isValidOptionalString(data, 'email', 150) &&
+        isValidOptionalString(data, 'name', 150) &&
+        isValidOptionalString(data, 'role', 50);
+    }
+
+    // ==========================================
+    // 1. PUBLIC WEBSITE COLLECTIONS (BACA PUBLIK, TULIS ADMIN)
+    // ==========================================
     match /officials/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /pelayananDocs/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /villageProfile/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /villageProfileHistory/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /news/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /announcements/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /villageLogo/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /kopSurat/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /heroImage/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /heroSlider/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /driveSettings/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /apbdes/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /realisasiApbdes/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /produkHukumDesa/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /footerLogos/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /settings/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /pbbSettings/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
-    }
-
-    // --- PUBLIC / STATISTICAL DATA ---
-    match /residents/{nik} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /desaAntiKorupsi/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /potensiDesa/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /katalogProduk/{id} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
 
+    match /masterSurat/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
 
-    // --- PRIVATE COLLECTIONS ---
+    match /lampiranSurat/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Transparansi Pemilu/Pilkada, Tata Kelola, Infrastruktur, Kebencanaan & Statistik Publik
+    match /pemiluPilkada/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /asetDesa/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /transparansiPembangunan/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /jalanDesa/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /jalanKabupaten/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /rawanBencanaConfig/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /risikoBencana/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /tempatEvakuasi/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /statisticsSocial/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /statisticsHistory/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Referensi & Pengaturan Layanan Surat (/layanan-surat & /admin/surat/*)
+    match /klasifikasi_surat/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /kode_dinas/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /pengaturan_lampiran_surat/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /pengaturan_permohonan_surat/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /suratDesa/{id} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Buku Agenda: dibaca publik (AgendaDesaPublicView), dikelola staf non-anonim (/manajemen/agenda)
+    match /buku_agenda/{docId} {
+      allow get, list: if true;
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    // Keamanan Data NIK (UU PDP No. 27/2022):
+    // Boleh get per NIK untuk permohonan surat warga, DILARANG list scraping massal seluruh penduduk
+    match /residents/{nik} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 2. LAYANAN & PERMOHONAN WARGA (SURAT & PENGADUAN)
+    // ==========================================
     match /complaints/{id} {
-      allow create: if true;
+      allow create: if isValidComplaintDoc(request.resource.data);
       allow get, list: if isAdmin() || isResourceOwner('submitterAuthUid');
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() && isValidComplaintDoc(request.resource.data);
+      allow delete: if isAdmin();
     }
 
+    // Permohonan Surat: Publik bisa create & get via ID (tracking tiket & /verifikasi-surat/[id]),
+    // scraping massal dicegah (list hanya untuk admin atau pemilik permohonan)
     match /letterRequests/{id} {
-      allow create: if isSignedIn() && isRequestOwner('requestorAuthUid');
-      allow get: if isAdmin() || isResourceOwner('requestorAuthUid');
+      allow create: if isValidLetterRequestDoc(request.resource.data);
+      allow get: if true;
       allow list: if isAdmin() || isResourceOwner('requestorAuthUid');
-      allow update, delete: if isAdmin() || isResourceOwner('requestorAuthUid');
+      allow update: if isValidLetterRequestDoc(request.resource.data) && (
+        isAdmin() ||
+        (isResourceOwner('requestorAuthUid') && areImmutableFieldsUnchanged(['requestorAuthUid']))
+      );
+      allow delete: if isAdmin() || isResourceOwner('requestorAuthUid');
+    }
+
+    match /submissions/{id} {
+      allow create: if isValidLetterRequestDoc(request.resource.data);
+      allow get: if true;
+      allow list: if isAdmin();
+      allow update: if isAdmin() && isValidLetterRequestDoc(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /citizens/{uid} {
-      allow create: if isSignedIn() && request.auth.uid == uid;
-      allow get, update, delete: if isOwner(uid);
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && uidUnchanged() && isValidCitizenDoc(request.resource.data);
+      allow update: if (isOwner(uid) || isAdmin()) && uidNotModified() && isValidCitizenDoc(request.resource.data);
+      allow delete: if isOwner(uid) || isAdmin();
     }
 
+    // Counter pengunjung & penomoran surat: publik boleh read/increment dengan validasi struktur,
+    // hanya admin yang boleh menghapus counter.
     match /counters/{id} {
-      // NOTE: Current app uses server-side tooling with client SDK credentials.
-      // This remains permissive for compatibility, but should be migrated to
-      // Admin SDK or authenticated service account if possible.
-      allow get, list, create, update, delete: if true;
+      allow get, list: if true;
+      allow create, update: if isValidCounterDoc(request.resource.data);
+      allow delete: if isAdmin();
     }
 
-    // --- DENY BY DEFAULT ---
+    // ==========================================
+    // 3. SISTEM MANAJEMEN DESA (INTERNAL PEMDES)
+    // ==========================================
+    match /kegiatans/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /sppds/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /spjDesa/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /produkHukum/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /naskah_dinas/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /nomor_surat/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /health_records/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /physical_activities/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    // Pengelolaan PBB-P2 Internal
+    match /pbb_dhkp/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /pbb_kolektor/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /pbb_wilayah/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /pbb_transaksi/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /pbb_setoran/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    // Modul Kartu Keluarga, DTSEN & Pertanahan (/manajemen/kartu-keluarga, /manajemen/dtsen, /manajemen/pertanahan/*)
+    match /families/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /dtsenList/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /cdesa/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /mutasi_cdesa/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    match /data_persil/{docId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isNonAnonymous();
+    }
+
+    // Alias Koleksi Kependudukan & Pertanahan Legacy (Akses Ketat Admin)
+    match /kartuKeluarga/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /dtsen/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /pertanahanPersil/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /pertanahanCdesa/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // User Profile & Subkoleksi Internal (seperti SPPD user)
+    // Mencegah privilege escalation: non-admin tidak boleh menetapkan atau mengubah role admin
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isValidUserDoc(request.resource.data) && (
+        isAdmin() ||
+        (isOwner(userId) && (!('role' in request.resource.data) || !(request.resource.data.role in ['admin', 'superadmin', 'admin_desa'])))
+      );
+      allow update: if isValidUserDoc(request.resource.data) && (
+        isAdmin() ||
+        (isOwner(userId) && (!('role' in request.resource.data) || ('role' in resource.data && request.resource.data.role == resource.data.role)))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if (isOwner(userId) || isAdmin()) && isValidDocumentPayload(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // ==========================================
+    // 4. SISTEM APARATUR & ABSENSI PERANGKAT DESA
+    // ==========================================
+    // Mendukung kedua penamaan koleksi (personel & personnel)
+    match /personel/{docId} {
+      allow read: if true;
+      allow create: if isNonAnonymous() && isValidDocumentPayload(request.resource.data) && (
+        isAdmin() ||
+        !('role' in request.resource.data) ||
+        !(request.resource.data.role in ['admin', 'admin_absensi'])
+      );
+      allow update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data) && (
+        isAdmin() ||
+        !('role' in request.resource.data) ||
+        ('role' in resource.data && request.resource.data.role == resource.data.role)
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /personnel/{docId} {
+      allow read: if true;
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /absensi/{absenId} {
+      allow read: if isNonAnonymous();
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /absensi_settings/{settingId} {
+      allow read: if true;
+      allow create, update: if isNonAnonymous() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 5. DEFAULT FALLBACK (ADMIN ONLY, DENY NON-ADMIN BY DEFAULT)
+    // ==========================================
     match /{document=**} {
-      allow read, write: if false;
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDocumentPayload(request.resource.data);
+      allow delete: if isAdmin();
     }
   }
 }

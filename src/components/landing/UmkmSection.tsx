@@ -46,8 +46,8 @@ export function UmkmSection() {
             <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500" />
             Pemberdayaan Ekonomi Warga
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 font-display">
-            Produk Unggulan & UMKM Desa
+          <h2 className="text-2xl sm:text-4xl font-hero font-extrabold tracking-tight text-slate-900">
+            Produk Unggulan &amp; UMKM Desa
           </h2>
           <p className="text-xs sm:text-lg text-slate-600 leading-relaxed">
             Dukung pertumbuhan ekonomi mandiri warga Karanggintung dengan berbelanja aneka produk olahan, kerajinan tangan, dan hasil tani berkualitas.
@@ -102,9 +102,9 @@ export function UmkmSection() {
                 initial={{ opacity: 0, y: 15 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.35, delay: index * 0.04 }}
-                whileHover={{ y: -6 }}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-[2rem] bg-white border border-slate-200/80 p-2.5 sm:p-4 shadow-xs sm:shadow-sm hover:shadow-xl transition-all duration-300"
+                transition={{ duration: 0.36, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -4 }}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-3xl bg-white border border-slate-200/80 p-2.5 sm:p-4 shadow-civic-sm hover:shadow-civic-md hover:border-amber-500/35 transition-[box-shadow,border-color] duration-200"
               >
                 <div>
                   {/* Product Image */}

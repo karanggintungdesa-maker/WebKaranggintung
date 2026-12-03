@@ -108,11 +108,11 @@ export function StatisticsSection() {
           className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between"
         >
           <div className="max-w-2xl">
-            <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-emerald-700 flex items-center gap-1.5 sm:gap-2">
-              <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600" />
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-emerald-500/25 bg-emerald-50 px-3 py-1 sm:px-4 sm:py-1.5 text-[10px] sm:text-xs font-hero font-bold uppercase tracking-widest text-emerald-700">
+              <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-600" />
               Statistik Desa Karanggintung
-            </p>
-            <h2 className="mt-2 sm:mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            </div>
+            <h2 className="mt-2.5 sm:mt-3 text-2xl font-hero font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               Data terbaru mengenai kondisi Desa Karanggintung.
             </h2>
             <p className="mt-2 sm:mt-4 text-xs sm:text-lg leading-relaxed sm:leading-8 text-slate-600">
@@ -138,23 +138,23 @@ export function StatisticsSection() {
                 initial={{ opacity: 0, y: 15 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.3, delay: index * 0.04 }}
-                whileHover={{ y: -6, scale: 1.03 }}
-                className="group relative overflow-hidden rounded-xl sm:rounded-[1.75rem] border border-slate-100 bg-white/95 backdrop-blur-sm p-2 min-[380px]:p-2.5 sm:p-5 shadow-xs sm:shadow-sm transition-all duration-300 hover:shadow-xl flex flex-col justify-between"
+                transition={{ duration: 0.36, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -4 }}
+                className="group relative overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200/80 bg-white p-2.5 min-[380px]:p-3 sm:p-5 shadow-civic-sm transition-[box-shadow,border-color] duration-200 hover:shadow-civic-md hover:border-emerald-600/25 flex flex-col justify-between"
               >
                 <div className={`absolute top-0 right-0 h-12 w-12 sm:h-20 sm:w-20 rounded-full bg-gradient-to-bl ${item.gradient} blur-lg pointer-events-none group-hover:scale-125 transition-transform duration-500`} />
 
                 <div>
-                  <div className={`flex h-6 w-6 min-[380px]:h-7 min-[380px]:w-7 sm:h-11 sm:w-11 items-center justify-center rounded-lg sm:rounded-2xl ${item.bgColor} ${item.color} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}>
+                  <div className={`flex h-6 w-6 min-[380px]:h-7 min-[380px]:w-7 sm:h-11 sm:w-11 items-center justify-center rounded-lg sm:rounded-xl ${item.bgColor} ${item.color} transition-transform duration-300 group-hover:scale-110`}>
                     <Icon className="h-3 w-3 min-[380px]:h-3.5 min-[380px]:w-3.5 sm:h-5 sm:w-5" />
                   </div>
-                  <p className="mt-1.5 sm:mt-4 text-[7.5px] min-[380px]:text-[8.5px] sm:text-[10px] font-black uppercase tracking-wider text-slate-400 leading-tight line-clamp-2">
+                  <p className="mt-2 sm:mt-4 text-[7.5px] min-[380px]:text-[8.5px] sm:text-[10px] font-hero font-bold uppercase tracking-wider text-slate-500 leading-tight line-clamp-2">
                     {item.label}
                   </p>
                 </div>
 
-                <div className="mt-2 sm:mt-4 pt-1 sm:pt-2 border-t border-slate-100/60">
-                  <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black tracking-tight text-slate-900 font-mono font-display">
+                <div className="mt-2 sm:mt-4 pt-1.5 sm:pt-2.5 border-t border-slate-100">
+                  <p className="text-xs min-[380px]:text-sm sm:text-2xl font-extrabold tracking-tight text-slate-900 font-mono tabular-nums">
                     {item.value}
                   </p>
                   <p className="text-[7px] min-[380px]:text-[8px] sm:text-[10px] font-bold text-emerald-700 uppercase tracking-tight mt-0.5 line-clamp-1">

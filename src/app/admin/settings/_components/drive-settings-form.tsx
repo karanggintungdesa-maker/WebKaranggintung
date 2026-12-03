@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Cloud, FolderKey } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { DriveSettingsInfo } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -62,11 +62,13 @@ export function DriveSettingsForm() {
 
     try {
       const cleanRootFolderId = extractFolderId(rootFolderId);
-      await setDoc(driveRef, {
+      const payload = {
         googleDriveLink,
         appsScriptUrl: appsScriptUrl.trim(),
         rootFolderId: cleanRootFolderId
-      }, { merge: true });
+      };
+      await setDoc(driveRef, payload, { merge: true });
+      updateDocCache('driveSettings/default', payload);
       // Update local state with the cleaned ID
       setRootFolderId(cleanRootFolderId);
 
@@ -124,7 +126,7 @@ export function DriveSettingsForm() {
             </Label>
             <Input
               id="root-id"
-              placeholder="Contoh: 1189YMB2SHSSyUQ6yplY9ImJIYlfAI6YzO"
+              placeholder="Contoh: 11y7JqPOnx_iU2Yx-ieaHm-AYXyZ-kdK31"
               value={rootFolderId}
               onChange={(e) => setRootFolderId(e.target.value)}
               disabled={isSaving}

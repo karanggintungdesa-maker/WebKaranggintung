@@ -1,4 +1,4 @@
-import type {Config} from 'tailwindcss';
+import type { Config } from 'tailwindcss';
 
 export default {
   darkMode: ['class'],
@@ -11,8 +11,11 @@ export default {
     extend: {
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'serif'],
-        code: ['monospace'],
+        hero: ['var(--font-hero)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
+        condensed: ['var(--font-hero)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'Georgia', 'serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        code: ['var(--font-mono)', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -63,6 +66,11 @@ export default {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+      },
+      boxShadow: {
+        'civic-sm': '0 1px 2px rgba(5, 35, 31, 0.04), 0 4px 12px -4px rgba(5, 35, 31, 0.05)',
+        'civic-md': '0 2px 4px rgba(5, 35, 31, 0.04), 0 12px 28px -8px rgba(5, 35, 31, 0.08)',
+        'civic-lg': '0 4px 10px rgba(5, 35, 31, 0.05), 0 20px 44px -12px rgba(5, 35, 31, 0.12)',
       },
       keyframes: {
         'accordion-down': {

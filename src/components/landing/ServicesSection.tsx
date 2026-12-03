@@ -84,7 +84,7 @@ const serviceItemsRow1: ServiceCardItem[] = [
     id: 'pbb',
     title: 'CEK PBB-P2',
     subtitle: 'Cek tagihan & status lunas pajak PBB-P2 desa cepat',
-    href: '/#pbb-section',
+    href: '/#cek-pbb',
     icon: <Receipt className="h-6 w-6 text-emerald-100" />,
     vector: (
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" className="w-full h-full">
@@ -320,8 +320,8 @@ export function ServicesSection() {
 
   return (
     <section className="mx-auto max-w-7xl px-3 sm:px-6 sm:py-16 lg:px-8 py-8">
-      {/* KONTINER UTAMA (Banner Hijau Hutan Elegan Sesuai Tema Desa) */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#042f24] via-[#064e3b] to-[#022c22] p-2.5 min-[380px]:p-3.5 sm:p-10 lg:p-12 shadow-2xl border border-emerald-700/40">
+      {/* KONTINER UTAMA (Banner Deep Forest Emerald Civic Suite) */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#05231F] via-[#064E3B] to-[#031916] p-3 min-[380px]:p-4 sm:p-10 lg:p-12 shadow-civic-lg border border-emerald-500/25">
         {/* Background Network Mesh / Glow Lines Hijau */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
           <svg className="absolute -right-20 -top-20 w-[600px] h-[600px] opacity-15" viewBox="0 0 600 600" fill="none">
@@ -341,7 +341,7 @@ export function ServicesSection() {
             <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-300" />
             Layanan Utama Desa
           </div>
-          <h2 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display leading-tight">
+          <h2 className="text-lg sm:text-3xl lg:text-4xl font-hero font-extrabold tracking-tight text-white leading-tight">
             Layanan digital desa yang mudah dipahami dan diakses.
           </h2>
           <p className="mt-1 sm:mt-2.5 text-[11px] sm:text-base text-emerald-100/80 max-w-2xl font-medium leading-relaxed">

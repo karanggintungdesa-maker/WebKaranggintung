@@ -23,7 +23,14 @@ import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-const COLORS = ['#1e293b', '#eab308', '#059669', '#0d9488', '#8b5cf6', '#f43f5e'];
+const COLORS = ['#070b10', '#10b981', '#059669', '#0d9488', '#8b5cf6', '#f43f5e'];
+
+const formatNumberId = (num: number | string | undefined | null): string => {
+  if (num === null || num === undefined) return '0';
+  const parts = num.toString().split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return parts.join(',');
+};
 
 export function StatisticsDashboard() {
   const [filterDusun, setFilterDusun] = useState('Semua Wilayah');
@@ -119,7 +126,7 @@ export function StatisticsDashboard() {
     const ws = XLSX.utils.json_to_sheet(stats.rwData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Statistik");
-    XLSX.writeFile(wb, `Statistik_Karanggintung_${filterDusun}.xlsx`);
+    XLSX.writeFile(wb, `Statistik_Wringinharjo_${filterDusun}.xlsx`);
     toast({ title: "Berhasil Unduh", description: "Data statistik telah disimpan dalam format Excel." });
   };
 
@@ -164,7 +171,7 @@ export function StatisticsDashboard() {
       <div className="flex flex-col items-center justify-center p-12 text-center bg-white rounded-[3rem] border border-slate-100 shadow-sm max-w-2xl mx-auto space-y-6 my-12">
         <BarChart3 className="h-16 w-16 text-emerald-600 animate-pulse" />
         <h2 className="text-2xl font-black uppercase tracking-tight text-slate-800">Statistik Belum Tersedia</h2>
-        <p className="text-slate-500 leading-relaxed font-medium">
+        <p className="text-slate-700 leading-relaxed font-medium">
           Data grafik dan statistik demografi belum dibuat atau sedang diperbarui oleh administrator.
           Silakan hubungi admin atau perbarui database kependudukan di Dashboard Admin untuk memicu kalkulasi awal.
         </p>
@@ -173,54 +180,53 @@ export function StatisticsDashboard() {
   }
 
   return (
-    <div className="space-y-12" ref={reportRef}>
+    <div className="space-y-10" ref={reportRef}>
       {/* HEADER & FILTERS */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 bg-white p-8 rounded-[3rem] shadow-sm border border-slate-100">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 neu-card-elevated p-8 rounded-[32px] border border-white/60">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-accent font-black text-[10px] uppercase tracking-[0.3em]">
+          <div className="flex items-center gap-2 text-emerald-800 font-black text-[10px] uppercase tracking-[0.3em]">
             <BarChart3 className="h-3 w-3" />
             Data Transparansi Publik
           </div>
           <h1 className="text-3xl md:text-5xl font-black text-slate-900 uppercase tracking-tighter leading-tight font-display italic">
-            Statistik <span className="text-primary not-italic">Kependudukan</span>
+            Statistik <span className="text-emerald-700 not-italic">Kependudukan</span>
           </h1>
-          <p className="text-sm text-slate-500 font-medium">Visualisasi data demografi desa secara real-time.</p>
+          <p className="text-sm text-slate-700 font-medium">Visualisasi data demografi desa secara real-time.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
           <div className="space-y-1.5">
-            <label className="text-[9px] font-black uppercase text-slate-400 ml-1">Filter Wilayah</label>
+            <label className="text-[9px] font-black uppercase text-slate-700 ml-1">Filter Wilayah</label>
             <Select value={filterDusun} onValueChange={setFilterDusun}>
-              <SelectTrigger className="w-[180px] h-12 rounded-xl border-slate-200">
-                <MapPin className="h-4 w-4 mr-2 text-primary/40" />
+              <SelectTrigger className="w-[180px] h-12 rounded-xl neu-inset border border-white/60 text-slate-800 font-bold">
+                <MapPin className="h-4 w-4 mr-2 text-emerald-700" />
                 <SelectValue placeholder="Pilih Dusun" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-[#F7F9F8] rounded-2xl shadow-xl border border-white/60">
                 <SelectItem value="Semua Wilayah">Seluruh Desa</SelectItem>
-                <SelectItem value="Dusun I">Dusun I</SelectItem>
-                <SelectItem value="Dusun II">Dusun II</SelectItem>
-                <SelectItem value="Dusun III">Dusun III</SelectItem>
-                <SelectItem value="Dusun IV">Dusun IV</SelectItem>
+                <SelectItem value="Dusun Tambangan">Dusun Tambangan</SelectItem>
+                <SelectItem value="Dusun Tanjungwangi">Dusun Tanjungwangi</SelectItem>
+                <SelectItem value="Dusun Sindeh">Dusun Sindeh</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[9px] font-black uppercase text-slate-400 ml-1">Periode</label>
+            <label className="text-[9px] font-black uppercase text-slate-700 ml-1">Periode</label>
             <Select value={filterTahun} onValueChange={setFilterTahun}>
-              <SelectTrigger className="w-[120px] h-12 rounded-xl border-slate-200">
-                <Calendar className="h-4 w-4 mr-2 text-primary/40" />
+              <SelectTrigger className="w-[120px] h-12 rounded-xl neu-inset border border-white/60 text-slate-800 font-bold">
+                <Calendar className="h-4 w-4 mr-2 text-emerald-700" />
                 <SelectValue placeholder="Tahun" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-[#F7F9F8] rounded-2xl shadow-xl border border-white/60">
                 <SelectItem value="2024">2024</SelectItem>
                 <SelectItem value="2023">2023</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          <Button onClick={handleDownloadPDF} variant="outline" className="h-12 px-6 rounded-xl border-primary text-primary font-bold hover:bg-primary/5">
-            <FileDown className="h-4 w-4 mr-2" />
+          <Button onClick={handleDownloadPDF} variant="ghost" className="neu-btn h-12 px-6 rounded-xl text-slate-900 font-bold">
+            <FileDown className="h-4 w-4 mr-2 text-red-600" />
             Cetak PDF
           </Button>
         </div>
@@ -229,18 +235,18 @@ export function StatisticsDashboard() {
       {/* SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { label: 'Total Penduduk', value: stats?.total.toLocaleString('id-ID'), icon: Users, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-          { label: 'Total Keluarga (KK)', value: stats?.totalKK.toLocaleString('id-ID'), icon: Home, color: 'text-teal-700', bg: 'bg-teal-50' },
-          { label: 'Laki-Laki (%)', value: `${stats?.malePercent}%`, icon: UserCheck, color: 'text-amber-600', bg: 'bg-amber-50' },
-          { label: 'Perempuan (%)', value: `${stats?.femalePercent}%`, icon: UserPlus, color: 'text-rose-600', bg: 'bg-rose-50' },
+          { label: 'Total Penduduk', value: formatNumberId(stats?.total), icon: Users, color: 'text-emerald-700', bg: 'bg-emerald-500/10' },
+          { label: 'Total Keluarga (KK)', value: formatNumberId(stats?.totalKK), icon: Home, color: 'text-teal-700', bg: 'bg-teal-500/10' },
+          { label: 'Laki-Laki (%)', value: `${stats?.malePercent}%`, icon: UserCheck, color: 'text-emerald-800', bg: 'bg-emerald-500/20 border border-emerald-500/30' },
+          { label: 'Perempuan (%)', value: `${stats?.femalePercent}%`, icon: UserPlus, color: 'text-rose-600', bg: 'bg-rose-500/10' },
         ].map((card, i) => (
-          <Card key={i} className="rounded-[2.5rem] border-none shadow-sm overflow-hidden group hover:shadow-xl transition-all duration-500">
-            <CardContent className="p-8 flex flex-col items-center text-center space-y-4">
-              <div className={cn("p-4 rounded-3xl transition-transform group-hover:scale-110", card.bg, card.color)}>
-                <card.icon className="h-8 w-8" />
+          <Card key={i} className="rounded-[28px] border border-white/60 neu-card-elevated overflow-hidden group hover:scale-[1.02] transition-all duration-300">
+            <CardContent className="p-7 flex flex-col items-center text-center space-y-4">
+              <div className={cn("p-4 rounded-3xl neu-inset transition-transform group-hover:scale-110", card.color)}>
+                <card.icon className="h-7 w-7" />
               </div>
               <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{card.label}</p>
+                <p className="text-[10px] font-black text-slate-700 uppercase tracking-widest">{card.label}</p>
                 <h3 className="text-3xl font-black text-slate-900 mt-1">{card.value}</h3>
               </div>
             </CardContent>
@@ -249,18 +255,18 @@ export function StatisticsDashboard() {
       </div>
 
       {/* CHARTS DEMOGRAFI */}
-      <div className="grid lg:grid-cols-2 gap-10">
-        <Card className="rounded-[3rem] border-none shadow-sm overflow-hidden bg-white">
-          <CardHeader className="p-10 pb-0">
+      <div className="grid lg:grid-cols-2 gap-8">
+        <Card className="rounded-[32px] border border-white/60 neu-card-elevated overflow-hidden">
+          <CardHeader className="p-8 pb-0">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary/5 text-primary rounded-2xl"><PieChartIcon className="h-6 w-6" /></div>
+              <div className="p-3 bg-emerald-500/20 text-emerald-800 rounded-2xl"><PieChartIcon className="h-6 w-6" /></div>
               <div>
                 <CardTitle className="text-xl font-black uppercase italic tracking-tight leading-none">Kelompok Umur</CardTitle>
-                <CardDescription className="text-xs font-bold uppercase text-slate-400 mt-2 tracking-widest">Distribusi Rentang Usia</CardDescription>
+                <CardDescription className="text-xs font-bold uppercase text-slate-700 mt-2 tracking-widest">Distribusi Rentang Usia</CardDescription>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-10 h-[350px]">
+          <CardContent className="p-8 h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -283,24 +289,24 @@ export function StatisticsDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-[3rem] border-none shadow-sm overflow-hidden bg-white">
-          <CardHeader className="p-10 pb-0">
+        <Card className="rounded-[32px] border border-white/60 neu-card-elevated overflow-hidden">
+          <CardHeader className="p-8 pb-0">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-primary/5 text-primary rounded-2xl"><FileDown className="h-6 w-6" /></div>
+              <div className="p-3 bg-emerald-500/20 text-emerald-800 rounded-2xl"><FileDown className="h-6 w-6" /></div>
               <div>
                 <CardTitle className="text-xl font-black uppercase italic tracking-tight leading-none">Tingkat Pendidikan</CardTitle>
-                <CardDescription className="text-xs font-bold uppercase text-slate-400 mt-2 tracking-widest">Jenjang Pendidikan Terakhir</CardDescription>
+                <CardDescription className="text-xs font-bold uppercase text-slate-700 mt-2 tracking-widest">Jenjang Pendidikan Terakhir</CardDescription>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-10 h-[350px]">
+          <CardContent className="p-8 h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats?.eduData} margin={{ top: 20 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800 }} />
+                <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.2} stroke="#cbd5e1" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800, fill: '#1e293b' }} />
                 <YAxis hide />
                 <Tooltip cursor={{ fill: 'transparent' }} />
-                <Bar dataKey="value" fill="#1e293b" radius={[8, 8, 0, 0]} barSize={40} />
+                <Bar dataKey="value" fill="#0c1913" radius={[8, 8, 0, 0]} barSize={40} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -308,12 +314,12 @@ export function StatisticsDashboard() {
       </div>
 
       {/* CHART PEKERJAAN - HORIZONTAL */}
-      <Card className="rounded-[3rem] border-none shadow-sm overflow-hidden bg-white">
-        <CardHeader className="p-10">
+      <Card className="rounded-[32px] border border-white/60 neu-card-elevated overflow-hidden">
+        <CardHeader className="p-8">
           <CardTitle className="text-xl font-black uppercase italic">Top Jenis Pekerjaan</CardTitle>
-          <CardDescription className="text-xs font-bold uppercase text-slate-400 tracking-widest">Dominasi Sektor Ekonomi</CardDescription>
+          <CardDescription className="text-xs font-bold uppercase text-slate-700 tracking-widest">Dominasi Sektor Ekonomi</CardDescription>
         </CardHeader>
-        <CardContent className="p-10 h-[400px]">
+        <CardContent className="p-8 h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart layout="vertical" data={stats?.jobData} margin={{ left: 40, right: 40 }}>
               <XAxis type="number" hide />
@@ -323,25 +329,25 @@ export function StatisticsDashboard() {
                 width={100}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 10, fontWeight: 900, fill: '#64748b' }}
+                tick={{ fontSize: 10, fontWeight: 900, fill: '#1e293b' }}
               />
               <Tooltip />
-              <Bar dataKey="value" fill="#eab308" radius={[0, 10, 10, 0]} barSize={24} />
+              <Bar dataKey="value" fill="#d97706" radius={[0, 10, 10, 0]} barSize={24} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
       </Card>
 
       {/* SEBARAN & MUTASI */}
-      <div className="grid lg:grid-cols-2 gap-10">
-        <Card className="rounded-[3rem] border-none shadow-sm overflow-hidden bg-white">
-          <CardHeader className="p-10">
+      <div className="grid lg:grid-cols-2 gap-8">
+        <Card className="rounded-[32px] border border-white/60 neu-card-elevated overflow-hidden">
+          <CardHeader className="p-8">
             <CardTitle className="text-xl font-black uppercase italic">Kepadatan Per Wilayah (RW)</CardTitle>
           </CardHeader>
-          <CardContent className="p-10 h-[350px]">
+          <CardContent className="p-8 h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats?.rwData}>
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800 }} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800, fill: '#1e293b' }} />
                 <YAxis hide />
                 <Tooltip />
                 <Bar dataKey="value" fill="#059669" radius={[12, 12, 0, 0]} />
@@ -350,23 +356,23 @@ export function StatisticsDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-[3rem] border-none shadow-sm overflow-hidden bg-white">
-          <CardHeader className="p-10">
+        <Card className="rounded-[32px] border border-white/60 neu-card-elevated overflow-hidden">
+          <CardHeader className="p-8">
             <CardTitle className="text-xl font-black uppercase italic">Mutasi & Dinamika Penduduk</CardTitle>
-            <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Data Kumulatif 5 Bulan Terakhir</CardDescription>
+            <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-slate-700">Data Kumulatif 5 Bulan Terakhir</CardDescription>
           </CardHeader>
-          <CardContent className="p-10 h-[350px]">
+          <CardContent className="p-8 h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={stats?.mutationData}>
-                <CartesianGrid vertical={false} opacity={0.2} />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800 }} />
+                <CartesianGrid vertical={false} opacity={0.2} stroke="#cbd5e1" />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 800, fill: '#1e293b' }} />
                 <YAxis hide />
                 <Tooltip />
                 <Legend verticalAlign="top" height={36} />
-                <Line type="monotone" dataKey="lahir" stroke="#059669" strokeWidth={4} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="mati" stroke="#f43f5e" strokeWidth={4} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="datang" stroke="#0d9488" strokeWidth={4} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="pindah" stroke="#eab308" strokeWidth={4} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="lahir" stroke="#059669" strokeWidth={3.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="mati" stroke="#dc2626" strokeWidth={3.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="datang" stroke="#0284c7" strokeWidth={3.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="pindah" stroke="#d97706" strokeWidth={3.5} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -374,16 +380,16 @@ export function StatisticsDashboard() {
       </div>
 
       {/* FOOTER STATS */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-6 p-10 bg-slate-900 rounded-[3rem] text-white">
+      <div className="flex flex-col md:flex-row justify-between items-center gap-6 p-8 md:p-10 neu-card-elevated-dark rounded-[32px] text-white">
         <div className="space-y-1 text-center md:text-left">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-secondary">Akurasi & Integritas</p>
-          <p className="text-sm font-medium text-slate-400 italic leading-relaxed">
-            Sumber Data: Sistem Informasi Desa (SID) Karanggintung Digital. <br className="hidden sm:block" />
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-300">Akurasi & Integritas</p>
+          <p className="text-sm font-medium text-slate-200 italic leading-relaxed">
+            Sumber Data: Sistem Informasi Desa (SID) KARANGGINTUNG Digital. <br className="hidden sm:block" />
             Data diperbarui secara otomatis berdasarkan pendaftaran penduduk terbaru.
           </p>
         </div>
-        <Button onClick={handleDownloadExcel} className="h-14 px-10 rounded-2xl bg-secondary text-white font-black uppercase tracking-widest hover:bg-yellow-600 transition-all shadow-xl shadow-secondary/20">
-          <Download className="h-5 w-5 mr-3" />
+        <Button onClick={handleDownloadExcel} className="neu-btn-gold h-12 px-8 rounded-full text-slate-950 font-black uppercase tracking-widest transition-all">
+          <Download className="h-4 w-4 mr-2" />
           Unduh Data (.XLSX)
         </Button>
       </div>

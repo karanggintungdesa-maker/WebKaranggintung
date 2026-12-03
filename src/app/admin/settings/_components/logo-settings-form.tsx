@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocCache } from '@/firebase';
 import { VillageLogoInfo } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
@@ -79,6 +79,7 @@ export function LogoSettingsForm() {
 
     try {
       await setDoc(logoRef, formState, { merge: true });
+      updateDocCache('villageLogo/default', formState);
       toast({
         title: "Logo Berhasil Diperbarui",
         description: "Logo desa telah berhasil disimpan.",

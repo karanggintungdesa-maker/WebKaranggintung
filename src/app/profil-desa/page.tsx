@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Logo } from '@/components/logo';
+import { Header } from '@/components/landing/Header';
+import { Footer } from '@/components/landing/Footer';
+import { BackgroundPattern } from '@/components/landing/BackgroundPattern';
+import { useVillageIdentity } from '@/lib/village-identity';
+import { SOLID_JALAN_KABUPATEN_KARANGGINTUNG, SOLID_JALAN_DESA_KARANGGINTUNG } from '@/lib/solid-jalan-karanggintung';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   ArrowLeft,
   User,
@@ -29,13 +36,30 @@ import {
   Heart,
   GraduationCap,
   Stethoscope,
-  Fish,
   Sprout,
   Store,
-  Beef,
   Target,
   ShieldAlert,
-  HeartHandshake
+  HeartHandshake,
+  Sparkles,
+  Trees,
+  Laptop,
+  Check,
+  Building2,
+  Scale,
+  BookOpen,
+  FileText,
+  AlertCircle,
+  Info,
+  School,
+  Play,
+  Table as TableIcon,
+  LayoutGrid,
+  Maximize2,
+  X,
+  Search,
+  AlertTriangle,
+  Loader2
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +69,8 @@ import { collection, query, orderBy, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { VillageMap } from '@/components/village-map';
+import { JalanKabupatenItem, JalanDesaItem, ProfilDesaContent as VillageProfileData } from '@/lib/types';
+import { RawanBencanaPublicTab } from './_components/rawan-bencana-public-tab';
 
 type Official = {
   id: string;
@@ -54,10 +80,17 @@ type Official = {
   category: 'perangkat' | 'bpd' | 'rtrw' | 'linmas' | 'posyandu';
 };
 
-export default function ProfilDesaPage() {
-  const [activeTab, setActiveTab] = useState('sambutan');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+function ProfilDesaContent() {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab');
+  const [activeTab, setActiveTab] = useState(tabParam || 'sambutan');
   const firestore = useFirestore();
+
+  useEffect(() => {
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   // Data for Kenali Kami (Tab 2)
   const officialsQuery = useMemoFirebase(() => {
@@ -75,13 +108,27 @@ export default function ProfilDesaPage() {
 
   const { data: newsData, isLoading: isLoadingNews } = useCollection<any>(newsQuery);
 
-  // Get village profile data for video URL
+  // Get village profile data for video URL and editorial content
   const profileRef = useMemoFirebase(() => {
     if (!firestore) return null;
     return doc(firestore, 'villageProfile', 'default');
   }, [firestore]);
 
-  const { data: profileData } = useDoc<{ youtubeVideoUrl?: string; kadesPhotoUrl?: string; description?: string }>(profileRef);
+  const { data: profileData } = useDoc<any>(profileRef, { realtime: true, cacheTtl: 0 });
+
+  // Data for Jalan Kabupaten (Tab 7)
+  const jalanKabQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'jalanKabupaten'), orderBy('noRuas', 'asc'));
+  }, [firestore]);
+  const { data: jalanKabList, isLoading: isLoadingJalanKab } = useCollection<JalanKabupatenItem>(jalanKabQuery);
+
+  // Data for Jalan Desa (Tab 8)
+  const jalanDesaQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'jalanDesa'), orderBy('no', 'asc'));
+  }, [firestore]);
+  const { data: jalanDesaList, isLoading: isLoadingJalanDesa } = useCollection<JalanDesaItem>(jalanDesaQuery);
 
   const getYoutubeEmbedUrl = (url: string | undefined) => {
     if (!url) return null;
@@ -180,304 +227,505 @@ export default function ProfilDesaPage() {
     { id: 'peta', label: 'Peta & Batas', icon: MapIcon },
     { id: 'wilayah', label: 'Data Wilayah', icon: Milestone },
     { id: 'potensi', label: 'Potensi Unggulan', icon: Zap },
+    { id: 'jalan-kabupaten', label: 'Jalan Kabupaten', icon: Milestone },
+    { id: 'jalan-desa', label: 'Jalan Desa', icon: MapPin },
+    { id: 'rawan-bencana', label: 'Rawan Bencana & Evakuasi', icon: AlertTriangle },
     { id: 'galeri', label: 'Galeri Media', icon: ImageIcon },
   ];
 
   const activeTabObj = tabs.find(t => t.id === activeTab) || tabs[0];
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 font-sans overflow-x-hidden w-full">
-      {/* TOP HEADER */}
-      <header className="sticky top-0 z-50 w-full border-b bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="container mx-auto px-3 sm:px-4 h-16 sm:h-20 flex items-center justify-between">
-          <Logo />
-          <Link href="/">
-            <Button variant="ghost" className="font-bold gap-1.5 text-primary hover:bg-slate-100 rounded-xl h-8 px-2.5 sm:h-10 sm:px-4 text-xs sm:text-sm">
-              <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span>Beranda</span>
-            </Button>
-          </Link>
-        </div>
-      </header>
+    <div className="relative flex flex-col min-h-screen bg-[#F7F9F8] dark:bg-[#070D14] text-[#05231F] dark:text-slate-100 font-sans overflow-x-hidden w-full">
+      <BackgroundPattern />
+      <Header />
 
-      <div className="flex-1 container mx-auto px-2.5 sm:px-4 py-4 sm:py-6 md:py-12 max-w-7xl">
-        <div className="grid lg:grid-cols-12 gap-5 lg:gap-10 items-start">
+      <main className="relative flex-1 pt-24 sm:pt-28 pb-16 sm:pb-24">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-8 py-4 sm:py-6 max-w-7xl">
+          <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-          {/* SIDEBAR NAVIGATION (Desktop) / TOP FULL-SCREEN GRID (Mobile - Tidak Perlu Menggeser) */}
-          <aside className="lg:col-span-3 lg:sticky lg:top-28 z-40">
-            {/* Desktop Navigation List */}
-            <div className="hidden lg:flex bg-white rounded-[2.5rem] p-4 border shadow-sm flex-col gap-2">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    setActiveTab(tab.id);
+            {/* SIDEBAR NAVIGATION (Desktop) / TOP CONTROLS (Mobile) */}
+            <aside className="lg:col-span-3 lg:sticky lg:top-24 z-30 space-y-5">
+              {/* Desktop Navigation List */}
+              <div className="hidden lg:flex bg-white dark:bg-[#0D1722] rounded-[22px] p-2.5 border border-slate-200/80 dark:border-white/10 shadow-[0_2px_12px_rgba(6,30,43,0.04)] flex-col gap-1">
+                <div className="px-3.5 py-2 text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/10 mb-1">
+                  Navigasi Profil Desa
+                </div>
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={cn(
+                        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 w-full group text-left cursor-pointer",
+                        isActive
+                          ? "bg-[#05231F] text-white dark:bg-cyan-400 dark:text-[#05231F] font-semibold shadow-xs"
+                          : "text-slate-700 dark:text-slate-300 hover:bg-[#ECFDF5] dark:hover:bg-white/[0.06] hover:text-[#047857] dark:hover:text-cyan-300 font-medium"
+                      )}
+                    >
+                      <tab.icon className={cn("h-4 w-4 transition-transform group-hover:scale-105 shrink-0", isActive ? "text-[#f4c430] dark:text-[#05231F]" : "text-slate-400 dark:text-slate-500 group-hover:text-[#047857] dark:group-hover:text-cyan-300")} />
+                      <span className="text-[13px] tracking-tight truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Mobile Navigation */}
+              <div className="block lg:hidden w-full space-y-2.5">
+                <Select
+                  value={activeTab}
+                  onValueChange={(val) => {
+                    setActiveTab(val);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className={cn(
-                    "flex items-center gap-4 px-6 py-4 rounded-2xl transition-all duration-300 whitespace-nowrap w-full group text-left",
-                    activeTab === tab.id
-                      ? "bg-primary text-white shadow-xl shadow-primary/20 scale-[1.02]"
-                      : "text-slate-500 hover:bg-slate-50 hover:text-primary"
-                  )}
                 >
-                  <tab.icon className={cn("h-5 w-5 transition-transform group-hover:scale-110", activeTab === tab.id ? "text-white" : "text-slate-400")} />
-                  <span className="font-black uppercase text-[10px] tracking-widest">{tab.label}</span>
-                </button>
-              ))}
-            </div>
+                  <SelectTrigger className="w-full h-11 bg-white dark:bg-[#0D1722] border border-slate-200/80 dark:border-white/15 rounded-xl font-semibold text-xs shadow-xs text-[#05231F] dark:text-white">
+                    <div className="flex items-center gap-2 truncate">
+                      <activeTabObj.icon className="h-4 w-4 text-[#047857] dark:text-cyan-300 shrink-0" />
+                      <span className="truncate">{activeTabObj.label}</span>
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent className="bg-white dark:bg-[#0D1722] rounded-xl shadow-xl border-slate-200/80 dark:border-white/10 max-h-72">
+                    {tabs.map((tab) => (
+                      <SelectItem key={tab.id} value={tab.id} className="font-medium text-xs py-2.5">
+                        <div className="flex items-center gap-2">
+                          <tab.icon className="h-4 w-4 text-[#047857] dark:text-cyan-300 shrink-0" />
+                          <span>{tab.label}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-            {/* Mobile Navigation: Grid Penuh 1 Layar (Semua Tab Terlihat Tanpa Perlu Menggeser) */}
-            <div className="block lg:hidden w-full mb-4">
-              <div className="grid grid-cols-12 gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-xs w-full">
-                {/* Baris 1: 4 Tab (Sambutan, Kenali, Sejarah, Peta) */}
-                {tabs.slice(0, 4).map((tab) => {
-                  const isCurrent = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        setActiveTab(tab.id);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={cn(
-                        "col-span-3 flex flex-col items-center justify-center py-2 px-0.5 rounded-lg text-center transition-all",
-                        isCurrent
-                          ? "bg-primary text-white shadow-xs font-black"
-                          : "text-slate-600 hover:bg-slate-50 hover:text-primary font-bold"
-                      )}
-                    >
-                      <tab.icon className={cn("h-3.5 w-3.5 mb-0.5 shrink-0", isCurrent ? "text-white" : "text-slate-400")} />
-                      <span className="text-[8px] min-[380px]:text-[9px] uppercase tracking-tight truncate w-full">
-                        {tab.id === 'sambutan' ? 'Profil' : tab.id === 'kenali' ? 'Kenali' : tab.id === 'sejarah' ? 'Sejarah' : 'Peta'}
-                      </span>
-                    </button>
-                  );
-                })}
-                {/* Baris 2: 3 Tab (Wilayah, Potensi, Galeri) */}
-                {tabs.slice(4, 7).map((tab) => {
-                  const isCurrent = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        setActiveTab(tab.id);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={cn(
-                        "col-span-4 flex flex-col items-center justify-center py-2 px-1 rounded-lg text-center transition-all",
-                        isCurrent
-                          ? "bg-primary text-white shadow-xs font-black"
-                          : "text-slate-600 hover:bg-slate-50 hover:text-primary font-bold"
-                      )}
-                    >
-                      <tab.icon className={cn("h-3.5 w-3.5 mb-0.5 shrink-0", isCurrent ? "text-white" : "text-slate-400")} />
-                      <span className="text-[8px] min-[380px]:text-[9px] uppercase tracking-tight truncate w-full">
-                        {tab.label}
-                      </span>
-                    </button>
-                  );
-                })}
+                {/* Horizontal Scrollable Chip Strip */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {tabs.map((tab) => {
+                    const isCurrent = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className={cn(
+                          "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer",
+                          isCurrent
+                            ? "bg-[#05231F] text-white dark:bg-cyan-400 dark:text-[#05231F] shadow-xs"
+                            : "bg-white dark:bg-[#0D1722] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#047857]"
+                        )}
+                      >
+                        <tab.icon className={cn("h-3.5 w-3.5 shrink-0", isCurrent ? "text-[#f4c430] dark:text-[#05231F]" : "text-slate-400")} />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <div className="hidden lg:block mt-8 p-8 bg-slate-900 rounded-[3rem] text-white relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-6 opacity-10"><ShieldCheck className="w-24 h-24" /></div>
-              <div className="relative z-10 space-y-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-secondary">Akses Cepat</p>
-                <h4 className="text-xl font-display font-semibold italic">Butuh bantuan administrasi?</h4>
-                <Link href="/layanan-surat/">
-                  <Button className="bg-secondary text-white font-black uppercase text-[10px] tracking-widest w-full h-12 rounded-xl mt-4">
-                    Buka Layanan Surat
-                  </Button>
-                </Link>
+              {/* Quick Summary Card (Desktop Only) */}
+              <div className="hidden lg:block bg-white dark:bg-[#0D1722] p-5 rounded-[22px] border border-slate-200/80 dark:border-white/10 shadow-[0_2px_12px_rgba(6,30,43,0.04)] space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#047857] dark:text-cyan-300">
+                  <MapPin className="h-4 w-4" />
+                  <span>Ringkasan Wilayah (BPS 2025)</span>
+                </div>
+                <div className="space-y-1 text-xs divide-y divide-slate-100 dark:divide-white/10">
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Luas Wilayah</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">
+                      {profileData?.luasWilayah ? `${profileData.luasWilayah} km²` : profileData?.luasWilayahKm2 ? `${profileData.luasWilayahKm2} km²` : '7,17 km²'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Penduduk</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">
+                      {profileData?.totalPenduduk ? `${Number(profileData.totalPenduduk).toLocaleString('id-ID')} jiwa` : profileData?.jumlahPenduduk ? `${Number(profileData.jumlahPenduduk).toLocaleString('id-ID')} jiwa` : '7.254 jiwa'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Kepadatan</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">{profileData?.kepadatanPenduduk || '1.012 jiwa/km²'}</span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Rasio Gender</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">{profileData?.rasioJenisKelamin || '102,91'}</span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">RW / RT</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">
+                      {profileData?.jumlahRw || profileData?.jumlahRW || '7'} RW / {profileData?.jumlahRt || profileData?.jumlahRT || '43'} RT
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Ke Ibu Kota Kec.</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">
+                      {profileData?.jarakKecamatan ? `${profileData.jarakKecamatan} km` : profileData?.jarakKecamatanKm ? `${profileData.jarakKecamatanKm} km` : '14 km'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-slate-500 dark:text-slate-400">Ke Ibu Kota Kab.</span>
+                    <span className="font-mono font-bold tabular-nums text-[#05231F] dark:text-white">
+                      {profileData?.jarakKabupaten ? `${profileData.jarakKabupaten} km` : profileData?.jarakKabupatenKm ? `${profileData.jarakKabupatenKm} km` : '58 km'}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </aside>
 
-          {/* MAIN CONTENT AREA */}
-          <main className="lg:col-span-9 space-y-6 sm:space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700 w-full min-w-0">
-            {activeTab === 'sambutan' && <SambutanTab kadesPhotoUrl={profileData?.kadesPhotoUrl} customDesc={profileData?.description} />}
-            {activeTab === 'kenali' && <KenaliTab data={processedOfficials} isLoading={isLoadingOfficials} />}
-            {activeTab === 'sejarah' && <SejarahTab />}
-            {activeTab === 'peta' && <PetaTab />}
-            {activeTab === 'wilayah' && <WilayahTab />}
-            {activeTab === 'potensi' && <PotensiTab />}
-            {activeTab === 'galeri' && <GaleriTab youtubeEmbedUrl={youtubeEmbedUrl} newsData={newsData} isLoadingNews={isLoadingNews} />}
-          </main>
-        </div>
-      </div>
+              <div className="hidden lg:block p-5 rounded-[22px] bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] text-white border border-cyan-400/15 relative overflow-hidden">
+                <div className="relative z-10 space-y-2.5">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-semibold text-cyan-300">
+                    <span className="w-2 h-2 rounded-full bg-[#f4c430] shrink-0" />
+                    <span>Layanan Mandiri 24 Jam</span>
+                  </div>
+                  <h4 className="text-base font-display font-semibold tracking-tight leading-snug text-white">
+                    Butuh bantuan administrasi?
+                  </h4>
+                  <p className="text-xs text-cyan-100/80 leading-relaxed">
+                    Pengajuan surat dan dokumen kependudukan Desa KARANGGINTUNG kini dapat diakses daring secara gratis.
+                  </p>
+                  <Link href="/layanan-surat/" className="block pt-1">
+                    <Button className="bg-[#f4c430] hover:bg-[#eab308] text-[#05231F] font-semibold text-xs w-full h-10 rounded-full transition-colors">
+                      Buka Layanan Surat
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </aside>
 
-      <footer className="bg-[#081325] text-slate-400 py-12 border-t border-slate-800/80 mt-auto">
-        <div className="container mx-auto px-4 text-center">
-          <Logo />
-          <p className="mt-8 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-            © 2026 Pemerintah Desa Karanggintung • Kecamatan Gandrungmangu, Kabupaten Cilacap
-          </p>
+            {/* MAIN CONTENT AREA */}
+            <main className="lg:col-span-9 space-y-6 sm:space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700 w-full min-w-0">
+              {activeTab === 'sambutan' && <SambutanTab profileData={profileData} />}
+              {activeTab === 'kenali' && <KenaliTab data={processedOfficials} isLoading={isLoadingOfficials} profileData={profileData} />}
+              {activeTab === 'sejarah' && <SejarahTab profileData={profileData} />}
+              {activeTab === 'peta' && <PetaTab profileData={profileData} />}
+              {activeTab === 'wilayah' && <WilayahTab profileData={profileData} />}
+              {activeTab === 'potensi' && <PotensiTab profileData={profileData} />}
+              {activeTab === 'jalan-kabupaten' && <JalanKabupatenTab data={jalanKabList || []} isLoading={isLoadingJalanKab} />}
+              {activeTab === 'jalan-desa' && <JalanDesaTab data={jalanDesaList || []} isLoading={isLoadingJalanDesa} />}
+              {activeTab === 'rawan-bencana' && <RawanBencanaPublicTab />}
+              {activeTab === 'galeri' && <GaleriTab youtubeEmbedUrl={youtubeEmbedUrl} newsData={newsData} isLoadingNews={isLoadingNews} profileData={profileData} />}
+            </main>
+          </div>
         </div>
-      </footer>
+      </main>
+
+      {/* FOOTER */}
+      <Footer />
     </div>
   );
 }
 
 // --- TAB COMPONENTS ---
 
-function SambutanTab({ kadesPhotoUrl, customDesc }: { kadesPhotoUrl?: string; customDesc?: string }) {
-  const imageUrl = kadesPhotoUrl || "https://picsum.photos/seed/kades/600/800";
+const DEFAULT_KARAKTERISTIK_PUBLIC = [
+  {
+    title: 'Wilayah Agraris Utara Gandrungmangu',
+    desc: 'Salah satu dari 14 desa di Kecamatan Gandrungmangu (kode wilayah 33.01.10.2005, kode pos 53254) dengan luas 7,17 km² (6,01%), 7 RW dan 43 RT, serta pusat aktivitas ekonomi Pasar KARANGGINTUNG.',
+    icon: History,
+    color: 'text-[#047857] dark:text-cyan-300'
+  },
+  {
+    title: 'Harmoni & Gotong Royong',
+    desc: 'Masyarakat Desa KARANGGINTUNG memelihara semangat kebersamaan, musyawarah mufakat, kekeluargaan, serta gotong royong dalam setiap denyut pembangunan desa.',
+    icon: HeartHandshake,
+    color: 'text-emerald-600 dark:text-emerald-400'
+  },
+  {
+    title: 'Pertanian & Ketahanan Pangan',
+    desc: 'Ketersediaan lahan sawah produktif dan kekayaan agraris menjadi penopang utama ketahanan pangan serta kemandirian keluarga warga desa.',
+    icon: Sprout,
+    color: 'text-green-600 dark:text-green-400'
+  },
+  {
+    title: 'Perekonomian & UMKM',
+    desc: 'Aktivitas perdagangan, usaha mikro dan kecil, pengolahan produk lokal, serta peningkatan kapasitas dan perluasan jaringan pemasaran digital.',
+    icon: Store,
+    color: 'text-orange-600 dark:text-orange-400'
+  },
+  {
+    title: 'Seni, Budaya & Kearifan Lokal',
+    desc: 'Tradisi gotong royong, musyawarah, kesenian lokal, dan keteladanan leluhur yang menjunjung tinggi kebaikan dan kejujuran hidup.',
+    icon: Sparkles,
+    color: 'text-purple-600 dark:text-purple-400'
+  },
+  {
+    title: 'Transformasi Digital Desa',
+    desc: 'Penyelenggaraan tata kelola desa berbasis teknologi informasi untuk meningkatkan kualitas pelayanan publik yang transparan, mudah, dan cepat.',
+    icon: Laptop,
+    color: 'text-blue-600 dark:text-blue-400'
+  },
+];
+
+const DEFAULT_ARAH_PEMBANGUNAN_PUBLIC = [
+  {
+    title: 'Peningkatan Kualitas Pelayanan Publik',
+    desc: 'Mewujudkan pelayanan pemerintahan yang cepat, mudah, transparan, dan responsif bagi seluruh lapisan masyarakat.',
+    icon: ShieldCheck
+  },
+  {
+    title: 'Penguatan Ekonomi Masyarakat',
+    desc: 'Mengembangkan pertanian, UMKM, perdagangan, jasa, dan kegiatan ekonomi berbasis potensi lokal desa.',
+    icon: TrendingUp
+  },
+  {
+    title: 'Peningkatan Kualitas Sumber Daya Manusia',
+    desc: 'Mendorong pendidikan, keterampilan, kesehatan, kepemudaan, dan pemberdayaan masyarakat secara terpadu.',
+    icon: GraduationCap
+  },
+  {
+    title: 'Penguatan Ketahanan Pangan',
+    desc: 'Mengembangkan potensi pertanian tanaman pangan dan usaha masyarakat untuk mendukung ketahanan pangan mandiri.',
+    icon: Sprout
+  },
+  {
+    title: 'Pengembangan Infrastruktur',
+    desc: 'Meningkatkan kualitas jalan desa, jalan lingkungan, saluran irigasi, dan sarana umum penunjang aktivitas warga.',
+    icon: Milestone
+  },
+  {
+    title: 'Pelestarian Budaya Lokal',
+    desc: 'Menjaga sejarah, tradisi, kesenian, gotong royong, dan kearifan lokal sebagai identitas luhur desa.',
+    icon: Landmark
+  },
+  {
+    title: 'Transformasi Digital Desa',
+    desc: 'Memanfaatkan teknologi informasi untuk pelayanan, transparansi anggaran, administrasi surat, dan publikasi desa.',
+    icon: Laptop
+  },
+];
+
+const DEFAULT_PRINSIP_TATA_KELOLA_PUBLIC = [
+  { label: 'Pelayanan Masyarakat', desc: 'Pelayanan yang cepat, ramah, adil, dan mengutamakan kepentingan warga.' },
+  { label: 'Transparansi', desc: 'Keterbukaan informasi publik dan akuntabilitas pengelolaan keuangan desa.' },
+  { label: 'Akuntabilitas', desc: 'Setiap kebijakan dan program pembangunan dapat dipertanggungjawabkan secara terbuka.' },
+  { label: 'Partisipasi Masyarakat', desc: 'Perencanaan pembangunan yang partisipatif melibatkan seluruh elemen masyarakat.' },
+  { label: 'Keterbukaan Informasi', desc: 'Akses informasi pembangunan yang terbuka dan mudah dijangkau seluruh warga.' },
+  { label: 'Efektivitas & Efisiensi', desc: 'Pemanfaatan sumber daya desa secara tepat sasaran, berdaya guna, dan berkelanjutan.' },
+  { label: 'Pemanfaatan Teknologi', desc: 'Pengembangan pelayanan publik berbasis digital untuk efisiensi birokrasi desa.' },
+];
+
+function SambutanTab({ profileData }: { profileData?: any }) {
+  const { identity } = useVillageIdentity();
+  const imageUrl =
+    profileData?.kadesPhotoUrl ||
+    "https://res.cloudinary.com/dhltjjda0/image/upload/v1793929224/pemerintahan-desa/inrjz83hif3krkcrbelj.jpg";
+  const kadesName =
+    identity.namaKepalaDesa ||
+    profileData?.kadesName ||
+    "TURMONO";
+  const kadesTitle = profileData?.kadesTitle || `Kepala ${identity.sebutanDesa} ${identity.namaDesa}`;
+  const kadesSlogan = profileData?.kadesSlogan || "Tumbuh dalam Kebersamaan, Berkarya untuk Kemajuan Desa.";
+  const description = profileData?.description;
+
+  const tags = (profileData?.tagsSambutan && profileData.tagsSambutan.length > 0)
+    ? profileData.tagsSambutan
+    : [
+      `Luas ${profileData?.luasWilayah || profileData?.luasWilayahKm2 || '7,17'} km² (6,01%)`,
+      `Penduduk ${profileData?.totalPenduduk ? Number(profileData.totalPenduduk).toLocaleString('id-ID') : profileData?.jumlahPenduduk ? Number(profileData.jumlahPenduduk).toLocaleString('id-ID') : '7.254'} Jiwa (2024)`,
+      `${profileData?.jumlahRw || profileData?.jumlahRW || '7'} RW & ${profileData?.jumlahRt || profileData?.jumlahRT || '43'} RT`,
+      `${profileData?.jarakKecamatan || profileData?.jarakKecamatanKm || '14'} km ke Pusat Kecamatan`,
+      `${profileData?.jarakKabupaten || profileData?.jarakKabupatenKm || '58'} km ke Ibu Kota Kabupaten`,
+      `Kepadatan ${profileData?.kepadatanPenduduk || '1.012 jiwa/km²'}`,
+      "Pertanian & Ketahanan Pangan",
+      "Pemberdayaan UMKM",
+      "Transformasi Digital Desa"
+    ];
+
+  const karakteristik = (profileData?.karakteristikList && profileData.karakteristikList.length > 0)
+    ? profileData.karakteristikList
+    : DEFAULT_KARAKTERISTIK_PUBLIC;
+
+  const arahPembangunan = (profileData?.arahPembangunanList && profileData.arahPembangunanList.length > 0)
+    ? profileData.arahPembangunanList
+    : DEFAULT_ARAH_PEMBANGUNAN_PUBLIC;
+
+  const prinsipTataKelola = (profileData?.prinsipTataKelolaList && profileData.prinsipTataKelolaList.length > 0)
+    ? profileData.prinsipTataKelolaList
+    : DEFAULT_PRINSIP_TATA_KELOLA_PUBLIC;
+
+  const visiMisiBawah = profileData?.visiMisiTextBawah || "Desa KARANGGINTUNG memiliki modal yang kuat untuk terus berkembang. Letak wilayah, potensi pertanian, sumber daya manusia, aktivitas ekonomi masyarakat, serta kehidupan sosial yang tumbuh dari semangat kebersamaan menjadi bagian penting dalam perjalanan pembangunan desa. Ke depan, pembangunan KARANGGINTUNG tidak hanya berorientasi pada pembangunan fisik, tetapi juga peningkatan kualitas manusia, penguatan ekonomi masyarakat, pelestarian budaya, perlindungan lingkungan, serta peningkatan kualitas tata kelola pemerintahan berbasis digital.";
+
   return (
-    <div className="space-y-6 sm:space-y-12">
-      <div className="grid md:grid-cols-12 gap-4 sm:gap-8 items-stretch">
+    <div className="space-y-6 sm:space-y-10">
+      {/* SAMBUTAN & PROFIL UTAMA */}
+      <div className="grid md:grid-cols-12 gap-5 sm:gap-8 items-stretch">
         <div className="md:col-span-4 lg:col-span-4">
-          <Card className="rounded-2xl sm:rounded-3xl md:rounded-[3rem] overflow-hidden border-none shadow-md sm:shadow-xl bg-white md:sticky md:top-28">
-            <div className="aspect-[4/3] sm:aspect-[3/4] relative bg-slate-100">
+          <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] overflow-hidden border border-slate-200/80 dark:border-white/10 md:sticky md:top-28">
+            <div className="aspect-[4/3] sm:aspect-[3/4] relative bg-slate-200">
               <img
                 src={imageUrl}
-                alt="Kepala Desa Karanggintung"
+                alt={kadesTitle}
                 className="w-full h-full object-cover object-top sm:object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-primary/80 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0f172a]/90 via-transparent to-transparent" />
             </div>
-            <div className="p-3.5 sm:p-6 md:p-8 text-center bg-primary text-white">
-              <h3 className="text-base sm:text-xl font-black uppercase tracking-tight font-display italic">TURMONO</h3>
-              <p className="text-[8.5px] sm:text-[10px] font-bold text-white/90 uppercase tracking-[0.2em] sm:tracking-[0.3em] mt-0.5 sm:mt-1">Kepala Desa Karanggintung</p>
+            <div className="p-4 sm:p-6 text-center bg-[#0f172a] text-white border-t border-white/10">
+              <h3 className="text-xl sm:text-2xl font-display font-semibold tracking-tight text-white">{kadesName}</h3>
+              <p className="text-[10px] sm:text-xs font-bold text-emerald-400 uppercase tracking-widest mt-1">{kadesTitle}</p>
             </div>
-          </Card>
+          </div>
         </div>
-        <div className="md:col-span-8 lg:col-span-8 bg-white p-4 sm:p-6 md:p-14 rounded-2xl sm:rounded-3xl md:rounded-[4rem] border shadow-xs sm:shadow-sm space-y-4 sm:space-y-8">
-          <div className="space-y-2 sm:space-y-4">
-            <Badge className="bg-emerald-50 text-emerald-700 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-              Profil Resmi Desa Karanggintung
-            </Badge>
-            <h2 className="text-xl sm:text-3xl md:text-5xl font-black text-slate-900 leading-tight uppercase font-display italic tracking-tight">
-              Tentang <span className="text-primary not-italic">Desa Karanggintung</span>
+        <div className="md:col-span-8 lg:col-span-8 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5 sm:space-y-6">
+          <div className="space-y-2 sm:space-y-3">
+            <div className="inline-flex items-center gap-2 bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full text-[#047857] text-xs font-bold uppercase tracking-wider px-3.5 py-1">
+              <span className="w-2 h-2 rounded-full bg-[#047857] shrink-0" />
+              <span>Profil Resmi Desa KARANGGINTUNG</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl md:text-5xl font-display font-semibold tracking-tight text-slate-900 leading-tight">
+              Gambaran Umum <span className="text-[#047857]">Desa KARANGGINTUNG</span>
             </h2>
-            <p className="text-[10px] sm:text-xs md:text-sm font-bold text-slate-400 uppercase tracking-wider sm:tracking-widest">
+            <p className="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider">
               Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah
             </p>
           </div>
-          <div className="prose prose-slate max-w-none space-y-2.5 sm:space-y-4 text-slate-700 text-xs sm:text-base leading-relaxed">
-            <p className="text-xs sm:text-base leading-relaxed text-slate-600 font-medium italic border-l-3 md:border-l-8 border-secondary pl-3 md:pl-6 py-1 md:py-2">
-              "Desa Karanggintung merupakan salah satu desa yang berada di wilayah Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah. Desa Karanggintung memiliki karakter wilayah pedesaan dengan kehidupan masyarakat yang masih menjunjung tinggi nilai gotong royong, kebersamaan, kehidupan sosial, keagamaan, serta memiliki potensi di bidang pertanian dan berbagai kegiatan ekonomi masyarakat."
-            </p>
-            <p>
-              Sebagai bagian dari Kecamatan Gandrungmangu, Desa Karanggintung terus mengalami perkembangan dalam berbagai bidang. Pembangunan desa diarahkan untuk meningkatkan kualitas pelayanan kepada masyarakat, mengembangkan potensi lokal, memperkuat perekonomian masyarakat, serta menciptakan tata kelola pemerintahan desa yang transparan, akuntabel dan berorientasi pada kepentingan masyarakat.
-            </p>
-            <p>
-              Dengan dukungan masyarakat dan berbagai potensi yang dimiliki, Desa Karanggintung terus berupaya menjadi desa yang maju, mandiri, sejahtera dan berkelanjutan.
-            </p>
-          </div>
-          <div className="pt-2 sm:pt-4 flex flex-wrap gap-1.5 sm:gap-4">
-            {["Gotong Royong", "Kebersamaan", "Religius", "Pertanian Maju", "Tata Kelola Transparan", "Pelayanan Prima"].map(tag => (
-              <div key={tag} className="flex items-center gap-1.5 px-2.5 sm:px-5 py-1 sm:py-2 bg-slate-50 border rounded-full text-[8px] min-[380px]:text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-primary">
-                <CheckCircle2 className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-secondary shrink-0" /> {tag}
+
+          <div className="prose prose-slate max-w-none space-y-4 text-slate-700 text-xs sm:text-base leading-relaxed">
+            <div className="bg-[#F2F6F4] dark:bg-white/[0.04] p-4 sm:p-5 rounded-2xl">
+              <p className="text-xs sm:text-base leading-relaxed text-emerald-950 font-bold italic">
+                &ldquo;{kadesSlogan}&rdquo;
+              </p>
+            </div>
+            {description ? (
+              <div className="whitespace-pre-line leading-relaxed space-y-3">
+                {description}
               </div>
+            ) : (
+              <>
+                <p>
+                  Desa KARANGGINTUNG merupakan salah satu desa yang berada di wilayah Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah. Sebagai bagian dari wilayah Kecamatan Gandrungmangu, Desa KARANGGINTUNG memiliki karakter wilayah pedesaan dengan kehidupan masyarakat yang erat dengan sektor pertanian, aktivitas perdagangan, kegiatan sosial kemasyarakatan, serta berbagai potensi usaha masyarakat.
+                </p>
+                <p>
+                  Desa KARANGGINTUNG merupakan desa yang terus berkembang seiring dengan pertumbuhan penduduk, peningkatan kebutuhan pelayanan masyarakat, pembangunan infrastruktur, serta perkembangan aktivitas ekonomi warga. Pemerintah Desa bersama masyarakat secara berkelanjutan berupaya membangun desa melalui perencanaan yang partisipatif, pemanfaatan potensi lokal, penguatan sumber daya manusia, dan peningkatan kualitas pelayanan publik.
+                </p>
+                <p>
+                  Secara administratif, Desa KARANGGINTUNG merupakan salah satu dari 14 desa yang berada di Kecamatan Gandrungmangu. Berdasarkan data BPS Kabupaten Cilacap dalam <em>Kecamatan Gandrungmangu Dalam Angka 2025</em>, Desa KARANGGINTUNG memiliki luas wilayah sebesar <strong>7,17 km²</strong> atau sekitar <strong>4,27 persen dari luas Kecamatan Gandrungmangu</strong>. Jarak Desa KARANGGINTUNG ke ibu kota Kecamatan Gandrungmangu sekitar <strong>2 km</strong>, sedangkan jarak ke ibu kota Kabupaten Cilacap sekitar <strong>45 km</strong>.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="pt-2 sm:pt-4 flex flex-wrap gap-2">
+            {tags.map((tag: string, tIdx: number) => (
+              <span key={tIdx} className="bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full flex items-center gap-1.5 px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-700">
+                <CheckCircle2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#047857] shrink-0" /> {tag}
+              </span>
             ))}
           </div>
         </div>
       </div>
 
-      {/* 5 PILAR IDENTITAS DESA KARANGGINTUNG (2 KOLOM DI MOBILE) */}
-      <div className="bg-white p-4 sm:p-8 md:p-14 rounded-2xl sm:rounded-3xl md:rounded-[4rem] border shadow-xs sm:shadow-sm space-y-4 sm:space-y-10">
-        <div className="text-center max-w-3xl mx-auto space-y-1.5 sm:space-y-3">
-          <Badge className="bg-emerald-50 text-emerald-700 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-            Karakteristik & Nilai Luhur
-          </Badge>
-          <h3 className="text-xl sm:text-3xl md:text-4xl font-black text-slate-900 uppercase font-display italic">
-            Identitas <span className="text-primary not-italic">Desa Karanggintung</span>
+      {/* 6 PILAR KARAKTERISTIK & JATI DIRI DESA */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5 sm:space-y-8">
+        <div className="text-center max-w-3xl mx-auto space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Karakteristik & Nilai Luhur</span>
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+          </div>
+          <h3 className="text-xl sm:text-3xl md:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Karakteristik & Identitas <span className="text-[#047857] dark:text-cyan-300">Desa KARANGGINTUNG</span>
           </h3>
-          <p className="text-slate-500 font-medium text-[11px] sm:text-sm">Pilar fundamental yang membentuk jati diri dan arah kemajuan Desa Karanggintung</p>
+          <p className="text-slate-600 dark:text-slate-300 font-medium text-xs sm:text-sm">Nilai fundamental yang membentuk jati diri, modal sosial, dan arah pembangunan desa</p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
-          {[
-            {
-              title: 'Sejarah',
-              desc: 'Berakar dari kisah pohon gintung yang menjadi penanda wilayah pada masa awal terbentuknya permukiman.',
-              icon: History,
-              color: 'text-emerald-700 bg-emerald-50 border-emerald-100'
-            },
-            {
-              title: 'Kebersamaan',
-              desc: 'Gotong royong dan kepedulian masyarakat menjadi kekuatan utama dalam membangun desa.',
-              icon: Heart,
-              color: 'text-rose-700 bg-rose-50 border-rose-100'
-            },
-            {
-              title: 'Pertanian',
-              desc: 'Potensi pertanian menjadi salah satu bagian penting dalam kehidupan dan perekonomian masyarakat.',
-              icon: Sprout,
-              color: 'text-teal-700 bg-teal-50 border-teal-100'
-            },
-            {
-              title: 'SDM Unggul',
-              desc: 'Masyarakat menjadi kekuatan utama dalam menggerakkan pembangunan dan kemajuan desa.',
-              icon: Users,
-              color: 'text-amber-700 bg-amber-50 border-amber-100'
-            },
-            {
-              title: 'Inovasi',
-              desc: 'Pemanfaatan teknologi dan keterbukaan terhadap perubahan menjadi langkah menuju masa depan.',
-              icon: Zap,
-              color: 'text-blue-700 bg-blue-50 border-blue-100'
-            },
-            {
-              title: 'Tata Kelola',
-              desc: 'Pemerintahan desa melayani dengan prinsip transparansi, akuntabilitas, dan efisiensi prima.',
-              icon: ShieldCheck,
-              color: 'text-indigo-700 bg-indigo-50 border-indigo-100'
-            },
-          ].map((item, i) => (
-            <Card key={i} className="rounded-xl sm:rounded-3xl border border-slate-100 shadow-xs hover:shadow-xl transition-all duration-300 p-2.5 min-[380px]:p-3 sm:p-6 space-y-1.5 sm:space-y-4 group">
-              <div className={cn("w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.color)}>
-                <item.icon className="h-3.5 w-3.5 sm:h-6 sm:w-6" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+          {karakteristik.map((item: any, i: number) => {
+            const IconComp = item.icon || Sparkles;
+            return (
+              <Card key={i} className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-2xl sm:rounded-[20px] border border-slate-200/80 dark:border-white/10 hover:border-[#047857]/50 dark:hover:border-cyan-400/50 transition-all duration-300 p-4 sm:p-6 space-y-3 group">
+                <div className={cn("w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] flex items-center justify-center transition-transform group-hover:scale-110 shrink-0 border border-slate-200/80 dark:border-white/10", item.color || 'text-[#047857] dark:text-cyan-300')}>
+                  <IconComp className="h-5 w-5 sm:h-6 sm:w-6" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-xs sm:text-base font-sans font-bold tracking-tight text-slate-900 dark:text-white">{item.title}</h4>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">{item.desc}</p>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ARAH PEMBANGUNAN DESA */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5 sm:space-y-6">
+        <div className="space-y-1.5 sm:space-y-2 max-w-3xl">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Fokus Pembangunan Masa Depan</span>
+          </div>
+          <h3 className="text-xl sm:text-3xl md:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Arah Pembangunan <span className="text-[#047857] dark:text-cyan-300">Desa KARANGGINTUNG</span>
+          </h3>
+          <p className="text-slate-600 dark:text-slate-300 font-medium text-xs sm:text-sm">
+            Pembangunan Desa KARANGGINTUNG diarahkan untuk mewujudkan desa yang berkembang secara berkelanjutan dengan tetap mempertahankan karakter dan nilai-nilai masyarakat melalui fokus utama:
+          </p>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {arahPembangunan.map((item: any, idx: number) => (
+            <div key={idx} className="p-3.5 sm:p-4.5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-2 hover:border-emerald-500/40 transition-all">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-cyan-300 text-[10px] sm:text-xs font-bold">
+                  {idx + 1}
+                </span>
+                <h4 className="font-sans font-bold text-slate-900 dark:text-white text-xs sm:text-sm tracking-tight leading-tight">
+                  {item.title}
+                </h4>
               </div>
-              <div className="space-y-0.5 sm:space-y-1.5">
-                <h4 className="text-[11px] sm:text-lg font-black uppercase tracking-tight text-slate-800 font-display line-clamp-1 sm:line-clamp-none">{item.title}</h4>
-                <p className="text-[9.5px] sm:text-xs text-slate-600 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">{item.desc}</p>
-              </div>
-            </Card>
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium pl-7 sm:pl-8">
+                {item.desc}
+              </p>
+            </div>
           ))}
         </div>
       </div>
 
-      {/* ARAH PEMBANGUNAN & PRINSIP TATA KELOLA (2 KOLOM DI MOBILE) */}
-      <div className="bg-gradient-to-br from-primary to-slate-900 p-4 sm:p-8 md:p-14 rounded-2xl sm:rounded-3xl md:rounded-[4rem] text-white shadow-xl space-y-4 sm:space-y-8">
-        <div className="max-w-3xl space-y-1.5 sm:space-y-3">
-          <Badge className="bg-white/10 text-secondary border-white/10 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5">
-            Komitmen Pelayanan Publik
-          </Badge>
-          <h3 className="text-xl sm:text-3xl md:text-4xl font-black uppercase font-display italic">
-            Prinsip Tata Kelola <span className="text-secondary not-italic">Pemerintahan Desa</span>
+      {/* PRINSIP TATA KELOLA PEMERINTAHAN DESA */}
+      <div className="bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md p-5 sm:p-8 md:p-10 rounded-[22px] text-white border border-white/10 space-y-5 sm:space-y-8">
+        <div className="max-w-3xl space-y-1.5 sm:space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Penyelenggaraan Pemerintahan</span>
+          </div>
+          <h3 className="text-xl sm:text-3xl md:text-4xl font-display font-semibold tracking-tight text-white">
+            Prinsip Tata Kelola <span className="text-cyan-300">Pemerintah Desa</span>
           </h3>
           <p className="text-slate-300 text-xs sm:text-sm leading-relaxed font-medium">
-            Pemerintah Desa Karanggintung berkomitmen mewujudkan pemerintahan bersih dan berdaya guna tinggi:
+            Pemerintah Desa KARANGGINTUNG merupakan unsur penyelenggara pemerintahan desa yang memiliki tugas memberikan pelayanan kepada masyarakat, melaksanakan pembangunan, melakukan pembinaan kemasyarakatan, serta memberdayakan masyarakat dengan mengedepankan prinsip:
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
-          {[
-            { label: 'Transparansi', desc: 'Keterbukaan informasi dan anggaran kepada publik.' },
-            { label: 'Akuntabilitas', desc: 'Setiap kebijakan dapat dipertanggungjawabkan.' },
-            { label: 'Partisipasi Warga', desc: 'Melibatkan warga dalam perencanaan pembangunan.' },
-            { label: 'Efektivitas', desc: 'Pencapaian target kerja yang berdaya guna nyata.' },
-            { label: 'Efisiensi', desc: 'Pemanfaatan sumber daya desa secara tepat guna.' },
-            { label: 'Layanan Cepat', desc: 'Birokrasi ramah warga berbasis teknologi digital.' },
-          ].map((principle, i) => (
-            <div key={i} className="p-2.5 sm:p-5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 space-y-1 hover:bg-white/10 transition-colors">
-              <div className="flex items-center gap-1.5 text-secondary font-black text-[9px] min-[380px]:text-[10px] sm:text-xs uppercase tracking-wider">
-                <CheckCircle2 className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
-                <span className="truncate">{principle.label}</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {prinsipTataKelola.map((principle: any, i: number) => (
+            <div key={i} className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-[#047857]/50 hover:bg-white/10 transition-all">
+              <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs uppercase tracking-wider">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-cyan-300" />
+                <span>{principle.label || principle.title}</span>
               </div>
-              <p className="text-[8.5px] sm:text-xs text-slate-300 font-medium pl-4 sm:pl-6 line-clamp-2 sm:line-clamp-none">{principle.desc}</p>
+              <p className="text-[11px] sm:text-xs text-slate-300 font-medium pl-6 leading-relaxed">{principle.desc}</p>
             </div>
           ))}
+        </div>
+
+        {/* KARANGGINTUNG MENUJU DESA MANDIRI DAN BERKELANJUTAN */}
+        <div className="pt-6 border-t border-white/10 space-y-3">
+          <h4 className="text-lg sm:text-xl font-sans font-bold text-cyan-300 tracking-tight">
+            KARANGGINTUNG Menuju Desa Mandiri dan Berkelanjutan
+          </h4>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
+            {visiMisiBawah}
+          </p>
         </div>
       </div>
     </div>
   );
 }
 
-function KenaliTab({ data, isLoading }: { data: any, isLoading: boolean }) {
+function KenaliTab({ data, isLoading, profileData }: { data: any, isLoading: boolean, profileData?: any }) {
   const [subTab, setSubTab] = useState('perangkat');
 
   const subCategories = [
@@ -490,193 +738,252 @@ function KenaliTab({ data, isLoading }: { data: any, isLoading: boolean }) {
 
   return (
     <div className="space-y-6 sm:space-y-10">
+      {/* SEKSI VISI & MISI DESA KARANGGINTUNG (DARI ADMIN TAB 2) */}
+      <div className="grid md:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        {/* Visi Card */}
+        <div className="md:col-span-5 bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md p-6 sm:p-8 rounded-[22px] border border-white/10 text-white flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/25 text-cyan-200 text-xs font-bold uppercase tracking-wider px-3.5 py-1">
+              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+              <span>Visi Desa KARANGGINTUNG</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-display font-semibold text-white leading-tight">
+              Arah &amp; Cita-Cita Luhur Desa
+            </h3>
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 font-medium text-slate-100 text-xs sm:text-sm md:text-base leading-relaxed italic border-l-4 border-l-[#047857] dark:border-l-cyan-400">
+              &ldquo;{profileData?.visiText || 'Terwujudnya Desa KARANGGINTUNG yang Mandiri, Sejahtera, Berkarakter, Transparan, dan Berdaya Saing melalui Peningkatan Kualitas Sumber Daya Manusia dan Pelayanan Berkelanjutan.'}&rdquo;
+            </div>
+          </div>
+          <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
+            <span className="font-semibold">Pemerintah Desa KARANGGINTUNG</span>
+            <span className="text-cyan-300 font-bold">2020 – 2026</span>
+          </div>
+        </div>
+
+        {/* Misi Card */}
+        <div className="md:col-span-7 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-6 sm:p-8 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-4 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+              <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+              <span>Misi Pembangunan Desa</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Langkah Nyata Mewujudkan Visi
+            </h3>
+            <div className="space-y-2 pt-1">
+              {(profileData?.misiList && profileData.misiList.length > 0 ? profileData.misiList : [
+                "Mewujudkan tata kelola pemerintahan desa yang bersih, transparan, akuntabel, dan berorientasi pada pelayanan masyarakat yang prima.",
+                "Meningkatkan pembangunan infrastruktur perdesaan, jalan lingkungan, serta fasilitas pertanian guna mendukung mobilitas dan perekonomian warga.",
+                "Mendorong pemberdayaan ekonomi masyarakat melalui optimalisasi potensi pertanian, perdagangan, serta pendampingan UMKM desa.",
+                "Meningkatkan kualitas sumber daya manusia desa melalui dukungan sektor pendidikan, kesehatan masyarakat, kepemudaan, serta pelestarian kearifan lokal."
+              ]).map((misi: string, idx: number) => (
+                <div key={idx} className="flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 text-slate-800 dark:text-slate-200">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-cyan-300 text-[10px] font-bold mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium leading-relaxed">{misi}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Budaya Kerja */}
+          {profileData?.budayaKerja && profileData.budayaKerja.length > 0 && (
+            <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Budaya Kerja:</span>
+              {profileData.budayaKerja.map((val: string, vIdx: number) => (
+                <span key={vIdx} className="bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#047857] dark:text-cyan-300">
+                  • {val}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="space-y-2 sm:space-y-3">
-        <Badge className="bg-primary/10 text-primary font-black uppercase text-[9px] sm:text-[10px] tracking-widest px-3 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-          Aparatur & Kelembagaan
-        </Badge>
-        <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 uppercase font-display italic">
-          Struktur <span className="text-primary not-italic">Pemerintahan</span>
+        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+          <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-300 shrink-0" />
+          <span>Aparatur & Kelembagaan</span>
+        </div>
+        <h2 className="text-2xl sm:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+          Struktur <span className="text-[#047857] dark:text-cyan-300">Pemerintahan</span>
         </h2>
-        <p className="text-slate-500 font-medium text-xs sm:text-sm md:text-base border-l-4 border-secondary pl-3 sm:pl-4 uppercase tracking-tight">
-          Mengenal Pelayan Masyarakat & Lembaga Desa Karanggintung
+        <p className="text-slate-600 dark:text-slate-300 font-medium text-xs sm:text-sm md:text-base border-l-4 border-[#047857] dark:border-cyan-400 pl-3 sm:pl-4 uppercase tracking-tight">
+          Mengenal Pelayan Masyarakat & Lembaga Desa KARANGGINTUNG (7 RW & 43 RT)
         </p>
       </div>
 
-      <Tabs value={subTab} onValueChange={setSubTab} className="w-full space-y-5 sm:space-y-8">
-        {/* SUB-TABS NAVIGATION (Full screen no scroll on mobile) */}
+      <Tabs value={subTab} onValueChange={setSubTab} className="w-full space-y-4 sm:space-y-8">
+        {/* SUB-TABS NAVIGATION (WRAPPED, NO HORIZONTAL SCROLL) */}
         <div className="w-full">
-          <TabsList className="bg-slate-100/90 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl h-auto grid grid-cols-6 sm:flex sm:flex-wrap items-center justify-center border border-slate-200/80 gap-1 sm:gap-1.5 w-full">
-            {subCategories.map((cat, idx) => {
-              const colSpan = idx < 3 ? "col-span-2 sm:col-auto" : "col-span-3 sm:col-auto";
-              return (
-                <TabsTrigger
-                  key={cat.id}
-                  value={cat.id}
-                  className={cn(
-                    "rounded-lg sm:rounded-xl px-1 sm:px-4 md:px-5 py-1.5 sm:py-2.5 font-black uppercase text-[8px] min-[380px]:text-[9px] sm:text-[11px] tracking-wider transition-all gap-1 sm:gap-2 flex items-center justify-center data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-md",
-                    colSpan
-                  )}
-                >
-                  <cat.icon className="h-3 w-3 sm:h-4 sm:w-4 shrink-0" />
-                  <span className="truncate">{cat.label}</span>
-                  {!isLoading && cat.count > 0 && (
-                    <span className={cn(
-                      "ml-0.5 px-1 py-0.2 rounded-full text-[7.5px] sm:text-[9px] font-black shrink-0",
-                      subTab === cat.id ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
-                    )}>
-                      {cat.count}
-                    </span>
-                  )}
-                </TabsTrigger>
-              );
-            })}
+          <TabsList className="bg-[#F2F6F4] dark:bg-white/[0.04] p-1.5 sm:p-2 rounded-2xl sm:rounded-full h-auto flex flex-wrap items-center justify-center border border-slate-200/80 dark:border-white/10 gap-1 sm:gap-1.5 w-full">
+            {subCategories.map((cat) => (
+              <TabsTrigger
+                key={cat.id}
+                value={cat.id}
+                className="rounded-xl sm:rounded-full px-2.5 sm:px-4 md:px-5 py-1.5 sm:py-2.5 font-sans font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all gap-1 sm:gap-1.5 flex items-center justify-center shrink-0 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white data-[state=active]:bg-[#05231F] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                <cat.icon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                <span>{cat.label}</span>
+                {!isLoading && cat.count > 0 && (
+                  <span className={cn(
+                    "ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[8px] sm:text-[9px] font-bold shrink-0",
+                    subTab === cat.id ? "bg-white/20 text-white" : "bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200"
+                  )}>
+                    {cat.count}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </div>
 
-        {/* TAB 1: PERANGKAT DESA (3 KARTU PER BARIS DI MOBILE) */}
-        <TabsContent value="perangkat" className="space-y-5 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="p-2 sm:p-3 bg-primary text-white rounded-xl sm:rounded-2xl shadow-md">
-              <UserCircle2 className="h-4 w-4 sm:h-6 sm:w-6" />
+        {/* TAB 1: PERANGKAT DESA */}
+        <TabsContent value="perangkat" className="space-y-4 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-cyan-300 rounded-2xl flex items-center justify-center">
+              <UserCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div>
-              <h3 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight text-slate-800">Perangkat Desa</h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 font-semibold">Pemerintah Desa Karanggintung</p>
+              <h3 className="text-base sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Perangkat Desa</h3>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-500 font-medium">Pemerintah Desa KARANGGINTUNG</p>
             </div>
           </div>
           {isLoading ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-xl sm:rounded-2xl md:rounded-[2.5rem]" />)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
+              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
             </div>
           ) : data.perangkat?.length > 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
               {data.perangkat.map((o: Official) => <OfficialCard key={o.id} official={o} />)}
             </div>
           ) : (
-            <div className="p-8 sm:p-12 text-center bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-200">
-              <UserCircle2 className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 mx-auto mb-2 sm:mb-3" />
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">Data Perangkat Desa belum ditambahkan.</p>
+            <div className="p-6 sm:p-12 text-center bg-[#F2F6F4] dark:bg-white/[0.04] rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <UserCircle2 className="h-8 w-8 sm:h-12 sm:w-12 text-slate-500 dark:text-slate-500 mx-auto mb-2 sm:mb-3" />
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-500 font-medium">Data Perangkat Desa dapat dikelola melalui Admin Panel.</p>
             </div>
           )}
         </TabsContent>
 
-        {/* TAB 2: BPD DESA (3 KARTU PER BARIS DI MOBILE) */}
-        <TabsContent value="bpd" className="space-y-5 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="p-2 sm:p-3 bg-secondary text-white rounded-xl sm:rounded-2xl shadow-md">
-              <ShieldCheck className="h-4 w-4 sm:h-6 sm:w-6" />
+        {/* TAB 2: BPD DESA */}
+        <TabsContent value="bpd" className="space-y-4 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-cyan-300 rounded-2xl flex items-center justify-center">
+              <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div>
-              <h3 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight text-slate-800">Badan Permusyawaratan Desa (BPD)</h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 font-semibold">Lembaga Permusyawaratan & Pengawasan Desa</p>
+              <h3 className="text-base sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Badan Permusyawaratan Desa (BPD)</h3>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-500 font-medium">Lembaga Permusyawaratan & Pengawasan Desa</p>
             </div>
           </div>
           {isLoading ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-xl sm:rounded-2xl md:rounded-[2.5rem]" />)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
+              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
             </div>
           ) : data.bpd?.length > 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
               {data.bpd.map((o: Official) => <OfficialCard key={o.id} official={o} />)}
             </div>
           ) : (
-            <div className="p-8 sm:p-12 text-center bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-200">
-              <ShieldCheck className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 mx-auto mb-2 sm:mb-3" />
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">Data BPD Desa belum ditambahkan.</p>
+            <div className="p-6 sm:p-12 text-center bg-[#F2F6F4] dark:bg-white/[0.04] rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <ShieldCheck className="h-8 w-8 sm:h-12 sm:w-12 text-slate-500 dark:text-slate-500 mx-auto mb-2 sm:mb-3" />
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-500 font-medium">Data BPD Desa dapat dikelola melalui Admin Panel.</p>
             </div>
           )}
         </TabsContent>
 
-        {/* TAB 3: RT / RW (3 KARTU PER BARIS DI MOBILE) */}
-        <TabsContent value="rtrw" className="space-y-5 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="p-2 sm:p-3 bg-slate-900 text-white rounded-xl sm:rounded-2xl shadow-md">
-              <Landmark className="h-4 w-4 sm:h-6 sm:w-6" />
+        {/* TAB 3: RT / RW */}
+        <TabsContent value="rtrw" className="space-y-4 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-cyan-300 rounded-2xl flex items-center justify-center">
+              <Landmark className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div>
-              <h3 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight text-slate-800">Lembaga Kemasyarakatan (RT / RW)</h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 font-semibold">Pengurus Rukun Warga dan Rukun Tetangga</p>
+              <h3 className="text-base sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Lembaga Kemasyarakatan (RT / RW)</h3>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-500 font-medium">Terbagi dalam 6 Rukun Warga (RW) dan 38 Rukun Tetangga (RT)</p>
             </div>
           </div>
           {isLoading ? (
             <div className="space-y-4 sm:space-y-6">
-              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 sm:h-48 w-full rounded-2xl sm:rounded-3xl" />)}
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-32 sm:h-48 w-full rounded-[22px]" />)}
             </div>
           ) : data.rtrwGroups?.length > 0 ? (
-            <div className="space-y-6 sm:space-y-10 md:space-y-14">
+            <div className="space-y-4 sm:space-y-8">
               {data.rtrwGroups.map((group: any, i: number) => (
-                <div key={i} className="space-y-3 sm:space-y-6 p-3.5 sm:p-6 md:p-8 bg-white rounded-2xl md:rounded-[2.5rem] border border-slate-100 shadow-xs sm:shadow-sm">
-                  <div className="flex items-center gap-2.5 sm:gap-4">
-                    <div className="h-px flex-1 bg-slate-100" />
-                    <Badge className="bg-slate-100 text-slate-600 font-black uppercase text-[8px] min-[380px]:text-[9px] md:text-[10px] tracking-[0.15em] md:tracking-[0.3em] px-3 sm:px-6 py-1 sm:py-1.5 rounded-full border border-slate-200">
+                <div key={i} className="space-y-4 sm:space-y-5 p-4 sm:p-6 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10">
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="h-px flex-1 bg-stone-300/60 dark:bg-white/10" />
+                    <span className="bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full text-[#047857] dark:text-cyan-300 font-sans font-bold uppercase text-[10px] sm:text-xs tracking-wider px-4 py-1.5">
                       {group.rwLabel}
-                    </Badge>
-                    <div className="h-px flex-1 bg-slate-100" />
+                    </span>
+                    <div className="h-px flex-1 bg-stone-300/60 dark:bg-white/10" />
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 min-[380px]:gap-2.5 md:gap-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4 md:gap-5">
                     {group.members.map((o: Official) => <OfficialCard key={o.id} official={o} isSmall />)}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="p-8 sm:p-12 text-center bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-200">
-              <Landmark className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 mx-auto mb-2 sm:mb-3" />
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">Data RT / RW belum ditambahkan.</p>
+            <div className="p-6 sm:p-12 text-center bg-[#F2F6F4] dark:bg-white/[0.04] rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <Landmark className="h-8 w-8 sm:h-12 sm:w-12 text-slate-500 dark:text-slate-500 mx-auto" />
+              <p className="text-xs sm:text-sm text-slate-800 dark:text-white font-bold uppercase tracking-wider">Wilayah Terdiri atas 7 RW dan 43 RT</p>
+              <p className="text-xs text-slate-500 dark:text-slate-500 font-medium">Data pengurus RT & RW dapat dikelola melalui Admin Panel.</p>
             </div>
           )}
         </TabsContent>
 
-        {/* TAB 4: KADER POSYANDU (3 KARTU PER BARIS DI MOBILE) */}
-        <TabsContent value="posyandu" className="space-y-5 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="p-2 sm:p-3 bg-rose-600 text-white rounded-xl sm:rounded-2xl shadow-md">
-              <HeartHandshake className="h-4 w-4 sm:h-6 sm:w-6" />
+        {/* TAB 4: KADER POSYANDU */}
+        <TabsContent value="posyandu" className="space-y-4 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#F2F6F4] dark:bg-white/[0.04] text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center">
+              <HeartHandshake className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div>
-              <h3 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight text-slate-800">Kader Posyandu Desa</h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 font-semibold">Kader Pelayanan Kesehatan & Posyandu Desa Karanggintung</p>
+              <h3 className="text-base sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Kader Posyandu Desa</h3>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-500 font-medium">Kader Pelayanan Kesehatan & Posyandu Desa KARANGGINTUNG</p>
             </div>
           </div>
           {isLoading ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-xl sm:rounded-2xl md:rounded-[2.5rem]" />)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
+              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
             </div>
           ) : data.posyandu?.length > 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
               {data.posyandu.map((o: Official) => <OfficialCard key={o.id} official={o} />)}
             </div>
           ) : (
-            <div className="p-8 sm:p-12 text-center bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-200">
-              <HeartHandshake className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 mx-auto mb-2 sm:mb-3" />
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">Data Kader Posyandu belum ditambahkan.</p>
+            <div className="p-6 sm:p-12 text-center bg-[#F2F6F4] dark:bg-white/[0.04] rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <HeartHandshake className="h-8 w-8 sm:h-12 sm:w-12 text-slate-500 dark:text-slate-500 mx-auto mb-2 sm:mb-3" />
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-500 font-medium">Data Kader Posyandu dapat dikelola melalui Admin Panel.</p>
             </div>
           )}
         </TabsContent>
 
-        {/* TAB 5: LINMAS DESA (3 KARTU PER BARIS DI MOBILE) */}
-        <TabsContent value="linmas" className="space-y-5 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <div className="p-2 sm:p-3 bg-amber-600 text-white rounded-xl sm:rounded-2xl shadow-md">
-              <ShieldAlert className="h-4 w-4 sm:h-6 sm:w-6" />
+        {/* TAB 5: LINMAS DESA */}
+        <TabsContent value="linmas" className="space-y-4 sm:space-y-8 focus-visible:outline-none animate-in fade-in-50 duration-300">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-cyan-300 rounded-2xl flex items-center justify-center">
+              <ShieldAlert className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div>
-              <h3 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight text-slate-800">Satuan Linmas (Satlinmas)</h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 font-semibold">Satuan Perlindungan Masyarakat Desa Karanggintung</p>
+              <h3 className="text-base sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Satuan Linmas (Satlinmas)</h3>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-500 font-medium">Satuan Perlindungan Masyarakat Desa KARANGGINTUNG</p>
             </div>
           </div>
           {isLoading ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-xl sm:rounded-2xl md:rounded-[2.5rem]" />)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
+              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
             </div>
           ) : data.linmas?.length > 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2 min-[380px]:gap-2.5 md:gap-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
               {data.linmas.map((o: Official) => <OfficialCard key={o.id} official={o} />)}
             </div>
           ) : (
-            <div className="p-8 sm:p-12 text-center bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-200">
-              <ShieldAlert className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 mx-auto mb-2 sm:mb-3" />
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">Data Satuan Linmas belum ditambahkan.</p>
+            <div className="p-6 sm:p-12 text-center bg-[#F2F6F4] dark:bg-white/[0.04] rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <ShieldAlert className="h-8 w-8 sm:h-12 sm:w-12 text-slate-500 dark:text-slate-500 mx-auto mb-2 sm:mb-3" />
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-500 font-medium">Data Satuan Linmas dapat dikelola melalui Admin Panel.</p>
             </div>
           )}
         </TabsContent>
@@ -685,489 +992,1199 @@ function KenaliTab({ data, isLoading }: { data: any, isLoading: boolean }) {
   );
 }
 
-function SejarahTab() {
-  const historyTimeline = [
-    {
-      period: 'Masa Awal',
-      title: 'Kawasan Hutan & Penanda Pohon Gintung',
-      desc: 'Wilayah Karanggintung pada masa awal merupakan kawasan yang masih berupa hutan dan belum banyak dihuni. Di kawasan ini tumbuh sebuah pohon gintung berukuran sangat besar dan menjulang tinggi hingga terlihat dari wilayah Bantarsari, menjadi penanda alam (landmark) bagi masyarakat sekitar.',
-      icon: Sprout
-    },
-    {
-      period: 'Asal-Usul Nama',
-      title: 'Terbentuknya Permukiman & Nama Karanggintung',
-      desc: 'Seiring berjalannya waktu, kawasan di sekitar pohon gintung berkembang menjadi tempat tinggal dan permukiman masyarakat. Ciri khas pohon tersebut melahirkan nama "Karanggintung" (Karang = kawasan/pekarangan, Gintung = pohon gintung penanda wilayah).',
-      icon: Landmark
-    },
-    {
-      period: 'Perkembangan Desa',
-      title: 'Pembangunan Sosial, Keagamaan & Pembagian Wilayah',
-      desc: 'Secara bertahap masyarakat Karanggintung membangun kehidupan sosial, ekonomi, pendidikan diniyah, dan keagamaan. Permukiman semakin luas dan terorganisasi hingga terbentuk wilayah desa dengan pembagian administratif teratur: 5 Dusun, 6 RW, dan 51 RT.',
-      icon: Users
-    },
-    {
-      period: 'Karanggintung Hari Ini',
-      title: 'Desa Maju, Mandiri & Berkelanjutan',
-      desc: 'Kini Desa Karanggintung telah berkembang menjadi desa dengan 9.746 jiwa penduduk, infrastruktur modern, lembaga pendidikan terpadu, dan keterbukaan terhadap inovasi teknologi informasi dalam pelayanan publik.',
-      icon: TrendingUp
-    },
-  ];
+const DEFAULT_HISTORY_TIMELINE = [
+  {
+    period: 'Toponimi & Babad Alas',
+    title: 'Asal-Usul Nama "KARANGGINTUNG" & Pembukaan Lahan',
+    desc: 'Berada di zona perbatasan budaya Sunda–Jawa Banyumasan (Cilacap barat), nama "KARANGGINTUNG" merujuk pada unsur toponimi "Ci-" (cai/air/sungai) dan "Nangsi" (pohon nangsi / Pipturus argenteus) — menggambarkan kawasan sumber air yang dibuka para sesepuh perintis menjadi permukiman agraris.',
+    icon: History
+  },
+  {
+    period: 'Penataan Wilayah Administratif',
+    title: 'Pembentukan Dusun, 7 RW & 43 RT',
+    desc: 'Desa KARANGGINTUNG (Kode Wilayah Kemendagri 33.01.10.2005, Kode Pos 53254) menata wilayah seluas 7,17 km² ke dalam dusun-dusun — antara lain Dusun KARANGGINTUNG Timur, Dusun Darmajaya/Darmayasa, dan Dusun Cibriuk/Cibriluk — yang terbagi menjadi 7 RW dan 43 RT (BPS MFD 2024).',
+    icon: Landmark
+  },
+  {
+    period: 'Penguatan Ekonomi & Pendidikan',
+    title: 'Pasar KARANGGINTUNG & Tumbuhnya Lembaga Pendidikan',
+    desc: 'Pasar KARANGGINTUNG berkembang sebagai simpul perdagangan lokal warga, disertai kehadiran satuan pendidikan formal seperti SDN KARANGGINTUNG 01–03, MI Islamiyah KARANGGINTUNG, MTs Assalam Gandrungmangu, dan TK Handayani.',
+    icon: Sparkles
+  },
+  {
+    period: 'Era Transformasi Digital (2024–2025)',
+    title: 'Pelayanan Publik Digital & Keterbukaan Data',
+    desc: 'Dengan penduduk 7.254 jiwa (BPS 2025, 68,31% usia produktif), Pemerintah Desa KARANGGINTUNG menghadirkan layanan surat online, transparansi APBDes, dan keterbukaan statistik desa berbasis digital.',
+    icon: TrendingUp
+  },
+];
+
+function SejarahTab({ profileData }: { profileData?: any }) {
+  const historyTimeline = (profileData?.sejarahTimeline && profileData.sejarahTimeline.length > 0)
+    ? profileData.sejarahTimeline
+    : DEFAULT_HISTORY_TIMELINE;
 
   return (
-    <div className="space-y-6 sm:space-y-16 max-w-4xl mx-auto">
-      <div className="text-center space-y-1.5 sm:space-y-4">
-        <Badge className="bg-emerald-50 text-emerald-700 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-          Sejarah & Filosofi Desa
-        </Badge>
-        <h2 className="text-xl sm:text-3xl md:text-5xl font-black text-slate-900 uppercase font-display italic tracking-tight">
-          Menelusuri Jejak Berdirinya <span className="text-primary not-italic">Desa Karanggintung</span>
+    <div className="space-y-6 sm:space-y-12 max-w-4xl mx-auto">
+      <div className="text-center space-y-2">
+        <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+          <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+          <span>Sejarah & Penelusuran Desa</span>
+          <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+        </div>
+        <h2 className="text-2xl sm:text-4xl md:text-5xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-none">
+          {profileData?.sejarahTitle || (
+            <>Sejarah <span className="text-[#047857] dark:text-cyan-300">Desa KARANGGINTUNG</span></>
+          )}
         </h2>
-        <p className="text-slate-500 font-bold uppercase text-[8.5px] sm:text-[10px] tracking-[0.2em] sm:tracking-[0.4em]">Kecamatan Gandrungmangu, Kabupaten Cilacap</p>
+        <p className="text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] sm:text-xs tracking-wider">
+          Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah
+        </p>
       </div>
 
       {/* Rincian Sejarah Narrative Card */}
-      <Card className="rounded-2xl sm:rounded-3xl md:rounded-[3rem] border-none shadow-xs sm:shadow-sm bg-white p-4 sm:p-8 md:p-14 space-y-4 sm:space-y-8">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[9px] sm:text-xs font-bold uppercase tracking-wider text-emerald-700">
-          <History className="h-3.5 w-3.5" /> Narasi Sejarah Desa
+      <Card className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10 p-5 sm:p-8 md:p-10 space-y-5 sm:space-y-6">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full px-3.5 py-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#047857] dark:text-cyan-300">
+          <History className="h-3.5 w-3.5 text-[#047857] dark:text-cyan-300" /> Narasi Sejarah Desa KARANGGINTUNG
         </div>
-        <div className="prose prose-slate max-w-none text-slate-700 space-y-2.5 sm:space-y-5 text-xs sm:text-base leading-relaxed">
-          <p>
-            Sejarah Desa Karanggintung merupakan bagian dari perjalanan panjang masyarakat dalam membuka kawasan permukiman dan membangun kehidupan bersama. Berdasarkan cerita dan riwayat yang berkembang di masyarakat, wilayah Karanggintung pada masa awal merupakan kawasan yang masih berupa hutan dan belum banyak dihuni oleh masyarakat.
-          </p>
-          <p>
-            Pada masa tersebut, di kawasan ini tumbuh sebuah <strong>pohon gintung yang berukuran sangat besar dan menjulang tinggi</strong>. Keberadaan pohon tersebut menjadi salah satu penanda wilayah bagi masyarakat sekitar. Pohon gintung yang tinggi bahkan disebut dapat terlihat dari wilayah Bantarsari.
-          </p>
-          <p>
-            Seiring berjalannya waktu, kawasan di sekitar pohon tersebut mulai berkembang menjadi tempat tinggal dan permukiman masyarakat. Keberadaan pohon gintung yang menjadi ciri khas wilayah tersebut kemudian dipercaya memiliki hubungan dengan munculnya nama <strong>Karanggintung</strong>.
-          </p>
-          <p>
-            Nama Karanggintung selanjutnya melekat sebagai nama wilayah dan terus digunakan oleh masyarakat hingga berkembang menjadi sebuah desa. Dalam perjalanan sejarahnya, masyarakat Karanggintung secara bertahap membangun kehidupan sosial, ekonomi, keagamaan dan pemerintahan desa. Permukiman yang semula berkembang dari kelompok-kelompok masyarakat kemudian semakin luas dan terorganisasi hingga terbentuk wilayah desa dengan pembagian administratif yang lebih teratur.
-          </p>
-          <p>
-            Perjalanan tersebut menjadikan Desa Karanggintung sebagai sebuah desa yang memiliki sejarah dan identitas lokal yang kuat serta terus berkembang mengikuti perubahan zaman.
-          </p>
+        <div className="prose prose-slate max-w-none text-slate-800 dark:text-slate-200 space-y-6 text-xs sm:text-base leading-relaxed">
+          {profileData?.sejarahContent || profileData?.sejarahAsalUsul ? (
+            <div className="whitespace-pre-line space-y-4">
+              {profileData.sejarahContent || profileData.sejarahAsalUsul}
+            </div>
+          ) : (
+            <>
+              {/* Bagian 1: Toponimi & Asal-Usul Nama KARANGGINTUNG */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#047857] dark:bg-cyan-400 shrink-0" />
+                  <h3 className="text-base sm:text-xl font-display font-semibold tracking-tight text-slate-900 dark:text-white m-0">
+                    Toponimi &amp; Asal-Usul Nama KARANGGINTUNG
+                  </h3>
+                </div>
+                <p>
+                  Secara geografis dan kultural, <strong>Desa KARANGGINTUNG</strong> berada di wilayah barat Kabupaten Cilacap yang merupakan zona pertemuan budaya Jawa Banyumasan dan Sunda/Galuh. Dalam kajian toponimi wilayah barat Cilacap, awalan <em>&ldquo;Ci-&rdquo;</em> (dari kata <em>cai</em> yang berarti air, mata air, atau sungai) dipadukan dengan kata <em>&ldquo;Nangsi&rdquo;</em> yang merujuk pada <strong>pohon nangsi</strong> (<em>Pipturus argenteus</em>). Penamaan ini menggambarkan kawasan perairan atau aliran sungai yang dahulu banyak ditumbuhi pohon nangsi saat para sesepuh perintis membuka hutan (<em>babad alas</em>) menjadi lahan pertanian dan permukiman.
+                </p>
+              </div>
+
+              {/* Bagian 2: Kedudukan & Perkembangan Wilayah Administratif */}
+              <div className="space-y-3 pt-4 border-t border-slate-200/70 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#047857] dark:bg-cyan-400 shrink-0" />
+                  <h3 className="text-base sm:text-xl font-display font-semibold tracking-tight text-slate-900 dark:text-white m-0">
+                    Kedudukan &amp; Perkembangan Wilayah Desa
+                  </h3>
+                </div>
+                <p>
+                  Desa KARANGGINTUNG merupakan salah satu dari 14 desa administratif di wilayah Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah (Kode Wilayah Kemendagri <strong>33.01.10.2005</strong>, Kode Pos <strong>53254</strong>). Wilayah Desa KARANGGINTUNG terletak di bagian utara Kecamatan Gandrungmangu dengan luas <strong>7,17 km²</strong> (6,01% luas kecamatan), berjarak <strong>14 km</strong> dari ibu kota Kecamatan Gandrungmangu dan <strong>58 km</strong> dari ibu kota Kabupaten Cilacap.
+                </p>
+                <p>
+                  Dalam tata kelola pemerintahan dan kemasyarakatan, wilayah Desa KARANGGINTUNG terbagi ke dalam beberapa dusun — antara lain <strong>Dusun KARANGGINTUNG Timur, Dusun Darmajaya/Darmayasa, dan Dusun Cibriuk/Cibriluk</strong> — serta mencakup <strong>7 Rukun Warga (RW) dan 43 Rukun Tetangga (RT)</strong> berdasarkan Pemutakhiran Master File Desa (MFD) BPS 2024.
+                </p>
+              </div>
+
+              {/* Bagian 3: Pusat Aktivitas Ekonomi & Pendidikan */}
+              <div className="space-y-3 pt-4 border-t border-slate-200/70 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#047857] dark:bg-cyan-400 shrink-0" />
+                  <h3 className="text-base sm:text-xl font-display font-semibold tracking-tight text-slate-900 dark:text-white m-0">
+                    Dinamika Sosial, Pasar KARANGGINTUNG &amp; Pendidikan
+                  </h3>
+                </div>
+                <p>
+                  Kehidupan ekonomi masyarakat Desa KARANGGINTUNG bertumpu pada sektor pertanian pangan, perkebunan, peternakan, serta perdagangan rakyat yang berpusat di kawasan <strong>Pasar KARANGGINTUNG</strong>. Berdasarkan publikasi resmi <em>BPS Kabupaten Cilacap (Kecamatan Gandrungmangu Dalam Angka 2025)</em>, penduduk Desa KARANGGINTUNG berjumlah <strong>7.254 jiwa</strong> (3.679 laki-laki dan 3.575 perempuan), dengan <strong>4.955 jiwa (68,31%)</strong> berada pada kelompok usia produktif 15–64 tahun.
+                </p>
+                <p>
+                  Di bidang pendidikan, generasi muda Desa KARANGGINTUNG dilayani oleh satuan pendidikan formal dan keagamaan di dalam desa, antara lain <strong>SD Negeri KARANGGINTUNG 01</strong> (Jl. H. Ibrahim, KARANGGINTUNG Timur), <strong>SD Negeri KARANGGINTUNG 02</strong> (Dusun Darmajaya), <strong>SD Negeri KARANGGINTUNG 03</strong> (Jl. Desa KARANGGINTUNG), <strong>MI Islamiyah KARANGGINTUNG</strong> (Jl. H. Ibrahim No. 3 RT 02 RW 02), <strong>MTs Assalam Gandrungmangu</strong> (Jl. Masjid Baitussalam No. 01), <strong>TK Handayani</strong> (Dusun Darmajaya), serta lembaga PAUD/RA dan TPQ.
+                </p>
+              </div>
+
+              {/* Bagian 4: Pelestarian Arsip & Silsilah Kepemimpinan */}
+              <div className="space-y-3 pt-4 border-t border-slate-200/70 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#047857] dark:bg-cyan-400 shrink-0" />
+                  <h3 className="text-base sm:text-xl font-display font-semibold tracking-tight text-slate-900 dark:text-white m-0">
+                    Dokumentasi Arsip &amp; Ingatan Kolektif
+                  </h3>
+                </div>
+                <p>
+                  Pemerintah Desa KARANGGINTUNG terus mendokumentasikan arsip resmi desa, silsilah kepemimpinan Kepala Desa dari masa ke masa, serta cerita tutur (<em>folklore</em>) para sesepuh secara proporsional sebagai warisan pengetahuan bagi generasi penerus.
+                </p>
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 font-medium text-slate-900 dark:text-slate-100 text-xs sm:text-sm italic">
+                  Redaksi sejarah rinci (tokoh perintis/ki buyut, tahun berdiri definitif, serta daftar Kepala Desa dari periode awal hingga kini) dapat dilengkapi dan diperbarui kapan saja oleh Admin melalui menu <strong>/admin/profil-desa → Tab Sejarah</strong>.
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* ASAL USUL DAN FILOSOFI NAMA (2 KOLOM DI MOBILE) */}
-        <div className="pt-4 sm:pt-8 border-t border-slate-100 space-y-3 sm:space-y-6">
-          <h3 className="text-base sm:text-2xl font-black text-slate-900 uppercase font-display italic">
-            Asal-Usul dan Filosofi Nama <span className="text-primary not-italic">Karanggintung</span>
-          </h3>
-          <p className="text-slate-600 text-xs sm:text-base leading-relaxed">
-            Nama <strong>"Karanggintung"</strong> dipercaya memiliki keterkaitan dengan kondisi wilayah pada masa awal terbentuknya permukiman:
-          </p>
-
-          <div className="grid grid-cols-2 gap-2 sm:gap-4">
-            <div className="p-3 sm:p-6 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-1 sm:space-y-2">
-              <span className="text-[9px] sm:text-xs font-black uppercase text-emerald-800 tracking-wider">Karang</span>
-              <p className="text-[10.5px] sm:text-sm font-bold text-slate-800 leading-snug">
-                Merujuk pada suatu kawasan, tempat, atau pekarangan hunian warga.
-              </p>
+        {/* CATATAN RESMI VERIFIKASI SEJARAH */}
+        <div className="pt-4 sm:pt-6 border-t border-slate-200/70 dark:border-white/10 space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-amber-400/40 dark:border-amber-500/20 space-y-2 text-slate-800 dark:text-slate-200">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-sans font-bold uppercase text-xs sm:text-sm tracking-wide">
+              <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Catatan Verifikasi Sumber Sejarah Resmi</span>
             </div>
-            <div className="p-3 sm:p-6 rounded-xl sm:rounded-2xl bg-teal-50/70 border border-teal-100 space-y-1 sm:space-y-2">
-              <span className="text-[9px] sm:text-xs font-black uppercase text-teal-800 tracking-wider">Gintung</span>
-              <p className="text-[10.5px] sm:text-sm font-bold text-slate-800 leading-snug">
-                Pohon gintung raksasa yang dahulu menjadi ciri khas dan penanda wilayah.
-              </p>
-            </div>
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              {profileData?.catatanVerifikasiSejarah || 'Narasi sejarah Desa KARANGGINTUNG bersumber dari dokumen sejarah desa, arsip pemerintahan, keterangan tokoh masyarakat, atau hasil penelusuran yang telah dikonfirmasi oleh pemerintah desa. Publikasi resmi BPS Kecamatan Gandrungmangu Dalam Angka 2025 tidak menyediakan uraian khusus mengenai asal-usul nama KARANGGINTUNG, tahun berdiri desa, tokoh pendiri, maupun filosofi nama desa. Oleh sebab itu, rincian naratif sejarah terus diverifikasi dan disempurnakan bersama Pemerintah Desa KARANGGINTUNG.'}
+            </p>
           </div>
 
-          <div className="p-3.5 sm:p-6 rounded-xl sm:rounded-2xl bg-slate-900 text-white space-y-2 sm:space-y-3 shadow-md sm:shadow-lg">
-            <p className="text-[9px] sm:text-xs font-bold text-secondary uppercase tracking-widest">Makna Filosofis</p>
+          <div className="p-5 sm:p-7 rounded-[22px] bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md text-white space-y-2.5 border border-white/10">
+            <p className="text-[10px] sm:text-xs font-bold text-cyan-300 uppercase tracking-wider">Amanat Nilai Luhur Desa</p>
             <p className="text-xs sm:text-base text-slate-200 leading-relaxed font-medium italic">
-              "Pohon gintung dalam kisah asal-usul desa tidak hanya menjadi bagian dari sejarah nama, tetapi juga dimaknai sebagai simbol akar sejarah masyarakat Karanggintung. Dari sebuah penanda alam, berkembang sebuah permukiman. Dari permukiman berkembang sebuah masyarakat. Dan dari masyarakat tersebut tumbuh sebuah desa yang terus bergerak maju dari generasi ke generasi."
+              &ldquo;{profileData?.amanatNilaiLuhur || 'Membangun desa berpijak pada sejarah kebersamaan, menghargai jasa para perintis dan tokoh desa, serta melangkah maju dengan semangat gotong royong untuk kemakmuran seluruh warga KARANGGINTUNG.'}&rdquo;
             </p>
-            <p className="text-xs sm:text-sm font-black text-white pt-1.5 sm:pt-2 border-t border-white/10">
-              Karanggintung adalah desa yang tumbuh dari sejarah, dibangun dengan kebersamaan, dan terus melangkah menuju masa depan.
+            <p className="text-[11px] sm:text-sm font-bold text-cyan-300 pt-2 border-t border-white/10 uppercase tracking-wider">
+              KARANGGINTUNG — Tumbuh dalam Kebersamaan, Berkarya untuk Kemajuan Desa.
             </p>
           </div>
         </div>
       </Card>
 
       {/* TIMELINE JEJAK HISTORIS */}
-      <div className="space-y-4 sm:space-y-6">
-        <h3 className="text-lg sm:text-2xl font-black text-slate-900 uppercase font-display italic text-center">
-          Tahapan <span className="text-primary not-italic">Perkembangan Desa</span>
+      <div className="space-y-6">
+        <h3 className="text-xl sm:text-3xl font-display font-semibold text-slate-900 dark:text-white uppercase tracking-tight text-center">
+          Tahapan <span className="text-[#047857] dark:text-cyan-300">Perjalanan Desa</span>
         </h3>
 
-        <div className="relative space-y-4 sm:space-y-8">
+        <div className="relative space-y-4 sm:space-y-6">
           {/* Vertical Line */}
-          <div className="absolute left-3 sm:left-4 md:left-1/2 top-0 bottom-0 w-1 bg-primary/10 -translate-x-1/2" />
+          <div className="absolute left-5 md:left-1/2 top-0 bottom-0 w-1 bg-slate-200/90 dark:bg-white/10 -translate-x-1/2" />
 
-          {historyTimeline.map((event, i) => (
-            <div key={i} className={cn(
-              "relative flex items-center gap-4 sm:gap-10",
-              i % 2 === 0 ? "md:flex-row" : "md:flex-row-reverse"
-            )}>
-              {/* Timeline Dot */}
-              <div className="absolute left-3 sm:left-4 md:left-1/2 -translate-x-1/2 w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-primary border-2 sm:border-4 border-white shadow-md sm:shadow-xl flex items-center justify-center z-10">
-                <event.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
+          {historyTimeline.map((event: any, i: number) => {
+            const IconComp = (typeof event.icon === 'function') ? event.icon : History;
+            return (
+              <div key={i} className={cn(
+                "relative flex items-center gap-4 sm:gap-10",
+                i % 2 === 0 ? "md:flex-row" : "md:flex-row-reverse"
+              )}>
+                {/* Timeline Dot */}
+                <div className="absolute left-5 md:left-1/2 -translate-x-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#05231F] hover:bg-[#047857] text-white transition-colors border-2 border-white/80 dark:border-white/20 shadow-md flex items-center justify-center z-10 text-cyan-300">
+                  <IconComp className="h-4 w-4" />
+                </div>
+
+                {/* Content Side */}
+                <div className="flex-1 pl-12 sm:pl-14 md:pl-0 min-w-0">
+                  <Card className={cn(
+                    "bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-2xl sm:rounded-[20px] border border-slate-200/80 dark:border-white/10 hover:border-[#047857]/50 dark:hover:border-cyan-400/50 transition-all duration-300 group overflow-hidden",
+                    i % 2 === 0 ? "md:mr-8" : "md:ml-8"
+                  )}>
+                    <div className={cn("h-1.5 w-full", i % 2 === 0 ? "bg-[#05231F] dark:bg-emerald-500" : "bg-[#047857] dark:bg-cyan-400")} />
+                    <CardContent className="p-4 sm:p-6 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] sm:text-xs font-sans font-bold text-[#047857] dark:text-cyan-300 uppercase tracking-wider">{event.period}</span>
+                        <Calendar className="h-4 w-4 text-slate-500" />
+                      </div>
+                      <h4 className="text-sm sm:text-lg font-sans font-bold text-slate-900 dark:text-white tracking-tight">{event.title}</h4>
+                      <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm leading-relaxed font-medium">
+                        {event.desc}
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Empty Side */}
+                <div className="hidden md:flex flex-1" />
               </div>
-
-              {/* Content Side */}
-              <div className="flex-1 pl-8 sm:pl-12 md:pl-0">
-                <Card className={cn(
-                  "rounded-2xl sm:rounded-3xl md:rounded-[2.5rem] border-none shadow-xs sm:shadow-sm hover:shadow-2xl transition-all duration-500 bg-white group overflow-hidden",
-                  i % 2 === 0 ? "md:mr-12" : "md:ml-12"
-                )}>
-                  <div className={cn("h-1.5 sm:h-2 w-full", i % 2 === 0 ? "bg-primary" : "bg-secondary")} />
-                  <CardContent className="p-3.5 sm:p-6 md:p-8 space-y-1.5 sm:space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[8.5px] sm:text-[10px] font-black text-primary uppercase tracking-wider sm:tracking-widest">{event.period}</span>
-                      <Calendar className="h-3.5 w-3.5 text-slate-300" />
-                    </div>
-                    <h4 className="text-xs min-[380px]:text-sm sm:text-xl font-black uppercase text-slate-900 italic tracking-tight">{event.title}</h4>
-                    <p className="text-slate-600 text-[10px] sm:text-xs md:text-sm leading-relaxed font-medium">
-                      {event.desc}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Empty Side (For desktop symmetry) */}
-              <div className="hidden md:flex flex-1" />
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
-function PetaTab() {
+function PetaTab({ profileData }: { profileData?: any }) {
+  const batasUtara = profileData?.batasUtara || 'Desa Rungkang / Kecamatan Karangpucung';
+  const batasTimur = profileData?.batasTimur || 'Desa Karanggintung';
+  const batasSelatan = profileData?.batasSelatan || 'Desa Kertajaya / Desa Muktisari';
+  const batasBarat = profileData?.batasBarat || 'Kecamatan Cipari & Kecamatan Sidareja';
+  const jarakKec = profileData?.jarakKecamatan || profileData?.jarakKecamatanKm || '14';
+  const jarakKab = profileData?.jarakKabupaten || profileData?.jarakKabupatenKm || '58';
+  const luasWilayah = profileData?.luasWilayah || profileData?.luasWilayahKm2 || '7,17';
+  const latNum = profileData?.koordinatLat ? parseFloat(profileData.koordinatLat) : -7.4658;
+  const lngNum = profileData?.koordinatLng ? parseFloat(profileData.koordinatLng) : 108.8817;
+  const coordDisplay = `${latNum}°, ${lngNum}°`;
+
   return (
-    <div className="grid lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10">
+    <div className="grid lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10">
       <div className="lg:col-span-8 space-y-4 sm:space-y-6">
-        <Card className="rounded-2xl sm:rounded-3xl md:rounded-[3rem] overflow-hidden border-none shadow-md sm:shadow-xl h-[260px] sm:h-[450px] md:h-[550px] relative group">
-          <VillageMap />
-          <div className="absolute top-3 sm:top-4 md:top-8 left-3 sm:left-4 md:left-8 pointer-events-none z-10">
-            <Badge className="bg-primary text-white font-black uppercase text-[7.5px] min-[380px]:text-[8.5px] md:text-[10px] tracking-wider md:tracking-widest px-2.5 sm:px-4 md:px-6 py-1 sm:py-1.5 md:py-2 rounded-full border-none shadow-xl">
-              Peta Interaktif Desa Karanggintung
-            </Badge>
+        <Card className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] overflow-hidden border border-slate-200/80 dark:border-white/10 h-[280px] sm:h-[450px] md:h-[550px] relative group">
+          <VillageMap lat={latNum} lng={lngNum} />
+          <div className="absolute top-4 left-4 pointer-events-none z-10">
+            <div className="bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-cyan-300 font-sans font-bold uppercase text-xs tracking-wider px-4 py-2 rounded-full border border-white/10 shadow-xs">
+              Peta Geografis Desa KARANGGINTUNG
+            </div>
           </div>
         </Card>
 
-        {/* Titik Koordinat & Ringkasan Jarak (3 Kolom Compact di Mobile) */}
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-4">
-          <div className="p-2 min-[380px]:p-2.5 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-1 sm:space-y-2 flex flex-col justify-between">
+        {/* Titik Koordinat & Ringkasan Jarak */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-2 flex flex-col justify-between">
             <div className="space-y-0.5">
-              <p className="text-[7px] min-[380px]:text-[8px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Koordinat</p>
-              <p className="text-[8.5px] min-[380px]:text-[9.5px] sm:text-sm font-black text-slate-800 font-mono truncate">-7.458..., 108.856...</p>
+              <p className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider">Titik Koordinat</p>
+              <p className="text-xs sm:text-sm font-mono font-bold text-slate-800 dark:text-white break-all select-all">{coordDisplay}</p>
             </div>
             <a
-              href="https://www.google.com/maps?q=-7.4584795,108.8565081"
+              href={`https://www.google.com/maps?q=${latNum},${lngNum}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[7.5px] min-[380px]:text-[8.5px] sm:text-xs font-bold text-primary hover:text-primary/80 transition-colors pt-1 sm:pt-2 border-t border-slate-100"
+              className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#047857] dark:text-cyan-300 hover:underline transition-colors pt-2 border-t border-slate-200/70 dark:border-white/10 uppercase tracking-wider"
             >
-              <span>Maps</span> <ArrowRight className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>Buka di Google Maps</span> <ArrowRight className="h-3 w-3 shrink-0" />
             </a>
           </div>
-          <div className="p-2 min-[380px]:p-2.5 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1">
-            <p className="text-[7px] min-[380px]:text-[8px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Ke Kecamatan</p>
-            <p className="text-sm min-[380px]:text-lg sm:text-2xl font-black text-primary font-display">± 16 KM</p>
-            <p className="text-[7px] min-[380px]:text-[8px] sm:text-xs text-slate-500 font-medium truncate">Gandrungmangu</p>
-          </div>
-          <div className="p-2 min-[380px]:p-2.5 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1">
-            <p className="text-[7px] min-[380px]:text-[8px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Ke Kabupaten</p>
-            <p className="text-sm min-[380px]:text-lg sm:text-2xl font-black text-primary font-display">± 60 KM</p>
-            <p className="text-[7px] min-[380px]:text-[8px] sm:text-xs text-slate-500 font-medium truncate">Cilacap</p>
+          <div className="grid grid-cols-2 sm:contents gap-2.5">
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-1">
+              <p className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider">Ke Kecamatan</p>
+              <p className="text-xl sm:text-3xl font-sans font-bold text-slate-900 dark:text-white">{jarakKec} KM</p>
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-500 font-medium break-words">Gandrungmangu</p>
+            </div>
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-1">
+              <p className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider">Ke Kabupaten</p>
+              <p className="text-xl sm:text-3xl font-sans font-bold text-slate-900 dark:text-white">{jarakKab} KM</p>
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-500 font-medium break-words">Cilacap</p>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="lg:col-span-4 space-y-4 sm:space-y-8">
-        <Card className="rounded-2xl sm:rounded-3xl md:rounded-[3rem] border-none bg-primary text-white overflow-hidden shadow-xl">
-          <CardContent className="p-4 sm:p-6 md:p-10 space-y-4 sm:space-y-8 md:space-y-10">
-            <div className="space-y-1.5 sm:space-y-4">
-              <p className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.4em] text-emerald-200">Geografis & Batas</p>
-              <h3 className="text-xl sm:text-3xl font-display font-semibold italic">Batas Wilayah</h3>
-              <p className="text-xs text-slate-200 leading-relaxed font-medium">
-                Luas wilayah sekitar <strong>9,88 km²</strong> (± <strong>988 hektare</strong>) dengan batas:
+      <div className="lg:col-span-4 space-y-4 sm:space-y-6">
+        {/* 5. BATAS WILAYAH DESA */}
+        <Card className="bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md rounded-[22px] border border-white/10 text-white overflow-hidden">
+          <CardContent className="p-5 sm:p-7 space-y-4 sm:space-y-6">
+            <div className="space-y-1.5 sm:space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-300 uppercase">
+                <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+                <span>Geografis & Batas</span>
+              </div>
+              <h3 className="text-xl sm:text-3xl font-display font-semibold tracking-tight text-white">Batas Wilayah</h3>
+              <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed font-medium">
+                Berdasarkan data monografi dan batas wilayah administrasi desa KARANGGINTUNG di Kecamatan Gandrungmangu:
               </p>
             </div>
 
-            {/* Batas Wilayah 2 Kolom di Mobile */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-5">
+            {/* Batas Wilayah Card */}
+            <div className="space-y-2">
               {[
-                { dir: 'UTARA', label: 'Desa Rungkang' },
-                { dir: 'SELATAN', label: 'Desa Karanganyar' },
-                { dir: 'BARAT', label: 'Desa Karanggedang' },
-                { dir: 'TIMUR', label: 'Desa Cinangsi' },
+                { dir: 'SEBELAH UTARA', label: batasUtara, icon: 'U' },
+                { dir: 'SEBELAH TIMUR', label: batasTimur, icon: 'T' },
+                { dir: 'SEBELAH SELATAN', label: batasSelatan, icon: 'S' },
+                { dir: 'SEBELAH BARAT', label: batasBarat, icon: 'B' },
               ].map((item, i) => (
-                <div key={i} className="flex items-center gap-2 sm:gap-4 group cursor-default">
-                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/20 flex items-center justify-center font-black text-[9px] sm:text-[10px] text-white border border-white/20 group-hover:bg-white group-hover:text-primary transition-all shrink-0">
-                    {item.dir[0]}
+                <div key={i} className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#047857]/15 dark:bg-cyan-400/15 text-cyan-300 flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 border border-[#047857]/30 dark:border-cyan-400/30">
+                    {item.icon}
                   </div>
-                  <div className="space-y-0.5 min-w-0">
-                    <p className="text-[7.5px] sm:text-[9px] font-black text-white/70 uppercase tracking-wider">{item.dir}</p>
-                    <p className="font-bold text-[11px] sm:text-sm text-white truncate">{item.label}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[8px] sm:text-[9px] font-bold text-cyan-300/80 uppercase tracking-wider">{item.dir}</p>
+                    <p className="font-bold text-xs sm:text-sm text-white break-words leading-tight">{item.label}</p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="pt-3 sm:pt-6 border-t border-white/10 space-y-2 sm:space-y-3">
-              <div className="flex items-center gap-2 sm:gap-3">
-                <Compass className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-200 shrink-0" />
-                <p className="text-[8px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-white">Luas Wilayah Total</p>
+            <div className="pt-3 sm:pt-4 border-t border-white/10 space-y-2">
+              <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold uppercase tracking-wider">
+                <Compass className="h-4 w-4 shrink-0" />
+                <span>Luas Wilayah Total</span>
               </div>
-              <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white/10 border border-white/20 font-mono text-[10px] sm:text-xs text-white flex justify-between">
-                <span>Luas: 9,88 km²</span>
-                <span>± 988 Ha</span>
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-white/10 border border-white/15 font-mono text-[11px] sm:text-xs text-white flex justify-between items-center">
+                <span>Luas: {luasWilayah} km²</span>
+                <span className="text-cyan-300 font-bold">6,01% Luas Kec.</span>
               </div>
+              <p className="text-[10px] sm:text-[11px] text-slate-400 italic">
+                *Data bersumber dari BPS Kabupaten Cilacap (Kecamatan Gandrungmangu Dalam Angka 2025, Tabel 1.1 & 1.2).
+              </p>
             </div>
           </CardContent>
         </Card>
+
+        {/* 4. KONDISI GEOGRAFIS DESA */}
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-6 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-2 sm:space-y-3">
+          <h4 className="text-xs font-bold text-[#047857] dark:text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5" />
+            <span>Karakter Geografis Wilayah</span>
+          </h4>
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            {profileData?.deskripsiPeta || 'Secara umum, wilayah Desa KARANGGINTUNG memiliki karakter pedesaan dengan kawasan permukiman warga yang asri, bentangan persawahan subur, lahan pertanian tanaman pangan, perkebunan, serta berbagai denyut aktivitas ekonomi masyarakat.'}
+          </p>
+        </div>
       </div>
     </div>
   );
 }
 
-function WilayahTab() {
-  const dusuns = [
-    { name: '1. DUSUN KARANGGINTUNG', desc: 'Pusat pemerintahan desa, pelayanan administrasi publik, dan sentra kegiatan kemasyarakatan.', color: 'bg-primary' },
-    { name: '2. DUSUN PAGERGUNUNG', desc: 'Wilayah permukiman yang asri dengan lahan pertanian produktif dan kebersamaan warga.', color: 'bg-secondary' },
-    { name: '3. DUSUN SINDANGRAJA', desc: 'Kawasan permukiman masyarakat dengan kegiatan sosial, keagamaan, dan pendidikan diniyah yang aktif.', color: 'bg-emerald-700' },
-    { name: '4. DUSUN PENUMBANG', desc: 'Kawasan pertanian, perkebunan rakyat, dan peternakan sebagai penopang ekonomi keluarga.', color: 'bg-amber-600' },
-    { name: '5. DUSUN KARANGTAWANG', desc: 'Kawasan pengembangan potensi lokal, perdagangan, usaha rumah tangga, dan pertanian.', color: 'bg-slate-900' },
+function WilayahTab({ profileData }: { profileData?: any }) {
+  const luasWilayahStr = profileData?.luasWilayah || profileData?.luasWilayahKm2 || '7,17';
+  const totalPendudukNum = profileData?.totalPenduduk ? Number(profileData.totalPenduduk) : (profileData?.jumlahPenduduk ? Number(profileData.jumlahPenduduk) : 7254);
+  const totalPendudukStr = totalPendudukNum.toLocaleString('id-ID');
+  const kepadatanStr = profileData?.kepadatanPenduduk || '1.012 jiwa/km²';
+  const rasioGenderStr = profileData?.rasioJenisKelamin || '102,91';
+  const rwStr = profileData?.jumlahRw || profileData?.jumlahRW || '7';
+  const rtStr = profileData?.jumlahRt || profileData?.jumlahRT || '43';
+  const jarakKecStr = profileData?.jarakKecamatan || profileData?.jarakKecamatanKm || '14';
+  const jarakKabStr = profileData?.jarakKabupaten || profileData?.jarakKabupatenKm || '58';
+  const lakiStr = profileData?.pendudukLakiLaki || '3.679';
+  const peremStr = profileData?.pendudukPerempuan || '3.575';
+
+  // 1. Data Singkat & Indikator Resmi BPS 2025 (Kondisi 2024 / Pembaruan Profil)
+  const dataSingkat = [
+    { label: 'Nama Desa', val: 'KARANGGINTUNG' },
+    { label: 'Kecamatan', val: 'Gandrungmangu' },
+    { label: 'Kabupaten', val: 'Cilacap' },
+    { label: 'Provinsi', val: 'Jawa Tengah' },
+    { label: 'Luas Wilayah', val: `${luasWilayahStr} km²` },
+    { label: 'Persentase Luas Kecamatan', val: '6,01%' },
+    { label: 'Jarak ke Ibu Kota Kecamatan', val: `${jarakKecStr} km` },
+    { label: 'Jarak ke Ibu Kota Kabupaten', val: `${jarakKabStr} km` },
+    { label: 'Jumlah RW', val: `${rwStr} RW` },
+    { label: 'Jumlah RT', val: `${rtStr} RT` },
+    { label: 'Jumlah Penduduk (2024)', val: `${totalPendudukStr} jiwa` },
+    { label: 'Penduduk Laki-laki', val: `${lakiStr} jiwa` },
+    { label: 'Penduduk Perempuan', val: `${peremStr} jiwa` },
+    { label: 'Persentase Penduduk Kecamatan', val: '6,19%' },
+    { label: 'Kepadatan Penduduk', val: kepadatanStr },
+    { label: 'Rasio Jenis Kelamin', val: rasioGenderStr },
   ];
 
-  const ageGroups = [
-    { group: '0–4 Thn', count: 565, pct: '5.8%' },
-    { group: '5–9 Thn', count: 679, pct: '7.0%' },
-    { group: '10–14 Thn', count: 686, pct: '7.0%' },
-    { group: '15–19 Thn', count: 670, pct: '6.9%' },
-    { group: '20–24 Thn', count: 697, pct: '7.2%' },
-    { group: '25–29 Thn', count: 752, pct: '7.7%' },
-    { group: '30–34 Thn', count: 747, pct: '7.7%' },
-    { group: '35–39 Thn', count: 672, pct: '6.9%' },
+  // 5. Pendidikan Kecamatan Gandrungmangu (BPS Tabel 4.1.2 — 2023/2024 & 2024/2025)
+  const pendidikanKecamatan = [
+    { jenjang: 'Taman Kanak-Kanak (TK)', jumlah: 21 },
+    { jenjang: 'Raudatul Athfal (RA)', jumlah: 18 },
+    { jenjang: 'Sekolah Dasar (SD)', jumlah: 59 },
+    { jenjang: 'Madrasah Ibtidaiyah (MI)', jumlah: 18 },
+    { jenjang: 'Sekolah Menengah Pertama (SMP)', jumlah: 13 },
+    { jenjang: 'Madrasah Tsanawiyah (MTs)', jumlah: 5 },
+    { jenjang: 'Sekolah Menengah Atas (SMA)', jumlah: 2 },
+    { jenjang: 'Sekolah Menengah Kejuruan (SMK)', jumlah: 2 },
+    { jenjang: 'Madrasah Aliyah (MA)', jumlah: 1 },
   ];
 
-  const schools = [
-    'SD Negeri Karanggintung 01',
-    'SD Negeri Karanggintung 02',
-    'SD Negeri Karanggintung 03',
-    'SD Negeri Karanggintung 04',
-    'SD Negeri Karanggintung 05',
-    'SD Negeri Karanggintung 06',
-    'SD Negeri Karanggintung 07',
+  // Satuan Pendidikan Teridentifikasi di Desa KARANGGINTUNG (Kemendikdasmen & Data Desa)
+  const sekolahKARANGGINTUNG = {
+    paudTk: [
+      { nama: 'TK Handayani', status: 'Dusun Darmajaya, Desa KARANGGINTUNG' },
+      { nama: 'PAUD / KB & RA Desa KARANGGINTUNG', status: 'Tersebar di Lingkungan RW Desa KARANGGINTUNG' },
+    ],
+    dasar: [
+      { nama: 'SD Negeri KARANGGINTUNG 01', tipe: 'Jl. H. Ibrahim, Dusun KARANGGINTUNG Timur' },
+      { nama: 'SD Negeri KARANGGINTUNG 02', tipe: 'Dusun Darmajaya, Desa KARANGGINTUNG' },
+      { nama: 'SD Negeri KARANGGINTUNG 03', tipe: 'Jl. Desa KARANGGINTUNG' },
+      { nama: 'MI Islamiyah KARANGGINTUNG', tipe: 'Jl. H. Ibrahim No. 3 RT 02 RW 02' },
+      { nama: 'MTs Assalam Gandrungmangu', tipe: 'Jl. Masjid Baitussalam No. 01, KARANGGINTUNG' },
+    ],
+  };
+
+  // 6. Fasilitas Kesehatan Kecamatan Gandrungmangu (BPS 2024)
+  const faskesKecamatan = [
+    { jenis: 'Rumah sakit', jumlah: 0 },
+    { jenis: 'Puskesmas rawat inap', jumlah: 1 },
+    { jenis: 'Puskesmas tanpa rawat inap', jumlah: 4 },
+    { jenis: 'Apotek', jumlah: 6 },
   ];
 
   return (
-    <div className="space-y-6 sm:space-y-16">
-      <div className="max-w-3xl space-y-1.5 sm:space-y-4">
-        <Badge className="bg-emerald-50 text-emerald-700 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-          Pembagian Wilayah Administrasi & Kependudukan
-        </Badge>
-        <h2 className="text-xl sm:text-3xl md:text-4xl font-black text-slate-900 uppercase font-display italic">
-          Wilayah & <span className="text-primary not-italic">Demografi Penduduk</span>
-        </h2>
-        <p className="text-slate-500 font-medium leading-relaxed text-xs sm:text-sm md:text-base">
-          Desa Karanggintung terbagi dalam <strong>5 Dusun</strong>, <strong>6 RW</strong>, dan <strong>51 RT</strong>. Total penduduk <strong>9.746 jiwa</strong> (kepadatan <strong>986 jiwa/km²</strong>, rasio jenis kelamin <strong>104,10</strong>).
-        </p>
+    <div className="space-y-6 sm:space-y-10">
+      {/* 1. GAMBARAN UMUM DESA */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 1 • Gambaran Umum Desa</span>
+          </div>
+          <h2 className="text-xl sm:text-3xl md:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-tight">
+            Profil & Gambaran Umum <span className="text-[#047857] dark:text-cyan-300">Desa KARANGGINTUNG</span>
+          </h2>
+          <p className="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider">
+            Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah
+          </p>
+        </div>
+
+        <div className="prose prose-slate max-w-none text-slate-700 dark:text-slate-300 text-xs sm:text-sm leading-relaxed space-y-2.5">
+          <p>
+            Desa KARANGGINTUNG merupakan salah satu desa di Kecamatan Gandrungmangu, Kabupaten Cilacap, Provinsi Jawa Tengah. Desa ini memiliki luas wilayah <strong>{luasWilayahStr} km²</strong> dan berjarak sekitar <strong>{jarakKecStr} km dari ibu kota Kecamatan Gandrungmangu</strong> serta sekitar <strong>{jarakKabStr} km dari ibu kota Kabupaten Cilacap</strong>.
+          </p>
+          <p>
+            Data kewilayahan dan kependudukan dalam profil ini mengacu pada publikasi resmi <em>Kecamatan Gandrungmangu Dalam Angka 2025</em> yang diterbitkan oleh Badan Pusat Statistik (BPS) Kabupaten Cilacap. Data yang disajikan terutama menggambarkan kondisi tahun 2024.
+          </p>
+        </div>
+
+        {/* 2. DATA SINGKAT DESA GRID STATS */}
+        <div className="pt-2">
+          <div className="flex items-center gap-2 pb-3 text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider">
+            <CheckCircle2 className="h-4 w-4 text-[#047857] dark:text-cyan-300" />
+            <span>Bagian 2 • Data Singkat Desa</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3.5">
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Luas Wilayah</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{luasWilayahStr} <span className="text-[10px] font-normal text-slate-500">km²</span></p>
+              <p className="text-[9px] text-[#047857] dark:text-cyan-300 font-bold">6,01% luas kec.</p>
+            </div>
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Penduduk</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{totalPendudukStr} <span className="text-[10px] font-normal text-slate-500">jiwa</span></p>
+              <p className="text-[9px] text-[#047857] dark:text-cyan-300 font-bold">6,19% penduduk kec.</p>
+            </div>
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Kepadatan</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{kepadatanStr.split(' ')[0]} <span className="text-[10px] font-normal text-slate-500">/km²</span></p>
+              <p className="text-[9px] text-slate-500 font-medium">jiwa per km²</p>
+            </div>
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Rasio Gender</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{rasioGenderStr}</p>
+              <p className="text-[9px] text-slate-500 font-medium">L: {lakiStr} / P: {peremStr}</p>
+            </div>
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Wilayah RT / RW</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{rwStr} RW / {rtStr} RT</p>
+              <p className="text-[9px] text-slate-500 font-medium">Unit Administrasi</p>
+            </div>
+            <div className="p-3 sm:p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-center sm:text-left">
+              <p className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">Jarak Akses</p>
+              <p className="text-sm sm:text-xl font-sans font-black text-slate-900 dark:text-white">{jarakKecStr} km / {jarakKabStr} km</p>
+              <p className="text-[9px] text-slate-500 font-medium">Kecamatan / Kab.</p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Ringkasan Demografi (3 Kolom Compact di Mobile) */}
-      <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-6 gap-1.5 sm:gap-4">
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Total Warga</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-primary font-display">9.746 <span className="text-[8px] sm:text-xs font-normal">jiwa</span></p>
+      {/* 3. DATA KEWILAYAHAN DAN ADMINISTRASI */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 3 • Data Kewilayahan dan Administrasi</span>
+          </div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Kewilayahan dan Struktur Administrasi
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Berdasarkan publikasi BPS Kabupaten Cilacap, luas wilayah Desa KARANGGINTUNG tercatat sebesar <strong>{luasWilayahStr} km²</strong>, atau sekitar <strong>6,01% dari luas Kecamatan Gandrungmangu</strong>. Dalam data wilayah administrasi tahun 2024, Desa KARANGGINTUNG terdiri atas <strong>{rwStr} Rukun Warga (RW) dan {rtStr} Rukun Tetangga (RT)</strong>. RT dan RW menjadi bagian penting dalam penyelenggaraan pemerintahan desa, pelayanan masyarakat, pendataan penduduk, serta koordinasi kegiatan kemasyarakatan.
+          </p>
         </div>
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Laki-laki</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-blue-600 font-display">4.971 <span className="text-[8px] sm:text-xs font-normal">jiwa</span></p>
-        </div>
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Perempuan</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-rose-600 font-display">4.775 <span className="text-[8px] sm:text-xs font-normal">jiwa</span></p>
-        </div>
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Jumlah Dusun</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-slate-800 font-display">5 Dusun</p>
-        </div>
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">RW / RT</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-slate-800 font-display">6 / 51</p>
-        </div>
-        <div className="p-2 min-[380px]:p-2.5 sm:p-5 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-0.5 sm:space-y-1 text-center sm:text-left">
-          <p className="text-[7px] min-[380px]:text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Kepadatan</p>
-          <p className="text-xs min-[380px]:text-sm sm:text-2xl font-black text-emerald-700 font-display">986 <span className="text-[7.5px] sm:text-[10px] font-normal">jiwa/km²</span></p>
+
+        {/* Tabel Kewilayahan */}
+        <div className="grid md:grid-cols-12 gap-5 items-start">
+          <div className="md:col-span-7 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#05231F] text-white uppercase text-[10px] sm:text-xs font-sans tracking-wider">
+                <tr>
+                  <th className="px-3 sm:px-4 py-2.5 font-bold">Indikator Kewilayahan</th>
+                  <th className="px-3 sm:px-4 py-2.5 font-bold text-right">Data</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Luas wilayah</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{luasWilayahStr} km²</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Persentase terhadap luas kecamatan</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-[#047857] dark:text-cyan-300 text-right">6,01%</td>
+                </tr>
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Jumlah Rukun Warga (RW)</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{rwStr} RW</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Jumlah Rukun Tetangga (RT)</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{rtStr} RT</td>
+                </tr>
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Jarak ke ibu kota kecamatan</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{jarakKecStr} km</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Jarak ke ibu kota kabupaten</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{jarakKabStr} km</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="md:col-span-5 p-4 sm:p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-amber-500/30 bg-amber-500/5 space-y-2">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-sans font-bold uppercase text-xs">
+              <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Catatan Kewilayahan Dusun</span>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+              {profileData?.catatanWilayahDusun || 'Berdasarkan data administrasi dan BPS Master File Desa (MFD) 2024, Desa KARANGGINTUNG (Kode Kemendagri 33.01.10.2005, Kode Pos 53254) terbagi ke dalam 7 RW dan 43 RT yang mencakup beberapa dusun, antara lain Dusun KARANGGINTUNG Timur, Dusun Darmajaya, dan Dusun Cibriluk. Rincian daftar dusun definitif dapat diperbarui melalui menu /admin/profil-desa.'}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* 5 DUSUN CARD LIST */}
-      <div className="space-y-3 sm:space-y-6">
-        <h3 className="text-base sm:text-2xl font-black text-slate-900 uppercase font-display italic">
-          Wilayah Dusun <span className="text-primary not-italic">Desa Karanggintung</span>
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6">
-          {dusuns.map((dusun, i) => (
-            <Card key={i} className="rounded-2xl sm:rounded-3xl border-none shadow-xs sm:shadow-sm hover:shadow-xl transition-all duration-300 bg-white overflow-hidden group flex flex-col justify-between">
-              <div className={cn("h-1.5 sm:h-2.5 w-full", dusun.color)} />
-              <CardContent className="p-3.5 sm:p-6 md:p-8 space-y-2 sm:space-y-4 flex-1 flex flex-col justify-between">
-                <div className="space-y-1 sm:space-y-2">
-                  <div className="flex justify-between items-center">
-                    <h4 className="text-xs min-[380px]:text-sm sm:text-lg font-black text-slate-800 tracking-tight font-display">{dusun.name}</h4>
-                    <div className="p-1 sm:p-2 bg-slate-50 rounded-lg sm:rounded-xl text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                      <Milestone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+      {/* 4. DATA KEPENDUDUKAN */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 4 • Data Kependudukan</span>
+          </div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Dinamika & Komposisi Kependudukan
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Berdasarkan data kependudukan resmi yang dimuat dalam <em>Kecamatan Gandrungmangu Dalam Angka 2025</em>, jumlah penduduk Desa KARANGGINTUNG mencapai <strong>{totalPendudukStr} jiwa</strong>. Komposisi penduduk terdiri atas {lakiStr} jiwa laki-laki (50,72%) dan {peremStr} jiwa perempuan (49,28%). Jumlah tersebut setara dengan <strong>6,19%</strong> dari seluruh penduduk Kecamatan Gandrungmangu (117.155 jiwa).
+          </p>
+        </div>
+
+        {/* Tabel Kependudukan */}
+        <div className="grid md:grid-cols-12 gap-5 items-stretch">
+          <div className="md:col-span-7 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#05231F] text-white uppercase text-[10px] sm:text-xs font-sans tracking-wider">
+                <tr>
+                  <th className="px-3 sm:px-4 py-2.5 font-bold">Indikator Kependudukan</th>
+                  <th className="px-3 sm:px-4 py-2.5 font-bold text-right">Data</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Penduduk laki-laki</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-[#047857] dark:text-cyan-300 text-right">{lakiStr} jiwa</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Penduduk perempuan</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-orange-600 dark:text-orange-400 text-right">{peremStr} jiwa</td>
+                </tr>
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors font-bold">
+                  <td className="px-3 sm:px-4 py-2.5 text-slate-900 dark:text-white">Jumlah penduduk total</td>
+                  <td className="px-3 sm:px-4 py-2.5 text-slate-900 dark:text-white text-right text-sm">{totalPendudukStr} jiwa</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Persentase penduduk kecamatan</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">6,19%</td>
+                </tr>
+                <tr className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Kepadatan penduduk</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{kepadatanStr}</td>
+                </tr>
+                <tr className="bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <td className="px-3 sm:px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">Rasio jenis kelamin</td>
+                  <td className="px-3 sm:px-4 py-2.5 font-black text-slate-900 dark:text-white text-right">{rasioGenderStr}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="md:col-span-5 p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-3 flex flex-col justify-center">
+            <h4 className="text-xs font-bold uppercase text-slate-900 dark:text-white tracking-wider flex items-center gap-1.5">
+              <Users className="h-4 w-4 text-[#047857] dark:text-cyan-300" />
+              <span>Komposisi Kelompok Umur (BPS Tabel 3.6–3.8)</span>
+            </h4>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2.5 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
+                <p className="text-[9px] font-bold uppercase text-slate-500">Anak (0–14)</p>
+                <p className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">1.551</p>
+                <p className="text-[10px] font-semibold text-[#047857] dark:text-cyan-300">21,38%</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
+                <p className="text-[9px] font-bold uppercase text-slate-500">Produktif (15–64)</p>
+                <p className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">4.955</p>
+                <p className="text-[10px] font-semibold text-[#047857] dark:text-cyan-300">68,31%</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
+                <p className="text-[9px] font-bold uppercase text-slate-500">Lansia (65+)</p>
+                <p className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">748</p>
+                <p className="text-[10px] font-semibold text-[#047857] dark:text-cyan-300">10,31%</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Dengan rasio jenis kelamin <strong>{rasioGenderStr}</strong>, kepadatan <strong>{kepadatanStr}</strong>, dan rasio ketergantungan <strong>46,40%</strong>, mayoritas warga Desa KARANGGINTUNG berada pada usia produktif — modal demografi kuat bagi pembangunan desa.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. PENDIDIKAN */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 5 • Pendidikan</span>
+          </div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Kondisi Pendidikan & Fasilitas Pembelajaran
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Pendidikan merupakan salah satu unsur penting dalam pembangunan sumber daya manusia Desa KARANGGINTUNG. Keberadaan lembaga pendidikan mendukung peningkatan pengetahuan, keterampilan, dan kesempatan belajar bagi masyarakat.
+          </p>
+        </div>
+
+        {/* SATUAN PENDIDIKAN DI DESA KARANGGINTUNG */}
+        <div className="p-4 sm:p-6 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 dark:text-white font-sans font-bold uppercase text-xs sm:text-base">
+            <School className="h-4 w-4 sm:h-5 sm:w-5 text-[#047857] dark:text-cyan-300" />
+            <span>Satuan Pendidikan di Desa KARANGGINTUNG (Teridentifikasi)</span>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+            Berdasarkan data satuan pendidikan yang telah teridentifikasi, lembaga pendidikan di wilayah Desa KARANGGINTUNG meliputi:
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            {/* PAUD & TK */}
+            <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-2.5">
+              <h5 className="font-sans font-bold uppercase text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#047857] dark:bg-cyan-400" />
+                <span>1. PAUD dan Taman Kanak-Kanak</span>
+              </h5>
+              <div className="space-y-1.5 pt-1">
+                {sekolahKARANGGINTUNG.paudTk.map((item, idx) => (
+                  <div key={idx} className="p-2.5 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 flex items-start gap-2 text-xs">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#047857] dark:text-cyan-300 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-slate-800 dark:text-slate-100">{item.nama}</p>
+                      <p className="text-[10px] text-slate-500">{item.status}</p>
                     </div>
                   </div>
-                  <p className="text-[10px] sm:text-xs text-slate-600 font-medium leading-relaxed">{dusun.desc}</p>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500 italic pt-1">
+                *Lembaga anak usia dini lainnya perlu dikonfirmasi kembali melalui data resmi Korwilbidik Kecamatan Gandrungmangu.
+              </p>
+            </div>
+
+            {/* PENDIDIKAN DASAR */}
+            <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-2.5">
+              <h5 className="font-sans font-bold uppercase text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#047857] dark:bg-cyan-400" />
+                <span>2. Pendidikan Dasar (SD / MI)</span>
+              </h5>
+              <div className="space-y-1.5 pt-1">
+                {sekolahKARANGGINTUNG.dasar.map((item, idx) => (
+                  <div key={idx} className="p-2.5 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-800 dark:text-slate-100">{item.nama}</span>
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#047857]/15 dark:bg-cyan-400/15 text-[#047857] dark:text-cyan-300 font-semibold">{item.tipe}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500 italic pt-1">
+                *Keberadaan lembaga pendidikan tersebut menjadi bagian penting dalam mendukung pemenuhan hak pendidikan warga Desa KARANGGINTUNG.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* KONTEKS AGREGAT BPS KECAMATAN VS DESA */}
+        <div className="grid md:grid-cols-12 gap-5 items-start pt-2">
+          <div className="md:col-span-6 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
+            <div className="p-3.5 bg-[#05231F] text-white">
+              <p className="font-sans font-bold uppercase text-xs tracking-wider">Gambaran Pendidikan Kecamatan Gandrungmangu</p>
+              <p className="text-[10px] text-cyan-300">Data Agregat BPS TA 2024/2025 (Tingkat Kecamatan)</p>
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100/80 dark:bg-white/5 text-slate-700 dark:text-slate-300 uppercase text-[10px] font-sans">
+                <tr>
+                  <th className="px-3 sm:px-4 py-2 font-bold">Jenjang Pendidikan</th>
+                  <th className="px-3 sm:px-4 py-2 font-bold text-right">Jumlah Sekolah</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                {pendidikanKecamatan.map((row, idx) => (
+                  <tr key={idx} className={idx % 2 === 0 ? "hover:bg-black/5 dark:hover:bg-white/5 transition-colors" : "bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"}>
+                    <td className="px-3 sm:px-4 py-2 font-medium text-slate-800 dark:text-slate-200">{row.jenjang}</td>
+                    <td className="px-3 sm:px-4 py-2 font-black text-slate-900 dark:text-white text-right">{row.jumlah}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="p-3 bg-slate-50/70 dark:bg-white/[0.02] border-t border-slate-200/70 dark:border-white/5 text-[10px] text-slate-500 leading-relaxed">
+              Publikasi BPS juga mencatat RA, MI, MTs, dan MA (beberapa jenjang madrasah ditandai belum tersedia dalam publikasi BPS).
+            </div>
+          </div>
+
+          <div className="md:col-span-6 space-y-3">
+            <div className="p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-amber-500/30 bg-amber-500/5 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-300 font-bold uppercase text-[11px]">
+                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Peringatan Perbedaan Data Agregat</span>
+              </div>
+              <p className="leading-relaxed">
+                Angka sekolah pada tabel di atas merupakan data agregat tingkat Kecamatan Gandrungmangu dan <strong>tidak boleh dianggap sebagai jumlah sekolah yang berada di Desa KARANGGINTUNG</strong>. Daftar sekolah yang berada langsung di Desa KARANGGINTUNG disusun berdasarkan data resmi Korwilbidik dan konfirmasi Pemdes KARANGGINTUNG.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
+              <h5 className="font-bold text-slate-900 dark:text-white uppercase text-[11px] flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5 text-[#047857] dark:text-cyan-300" />
+                <span>Data Pendidikan yang Terus Dihimpun</span>
+              </h5>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Data yang terus dihimpun meliputi: jumlah peserta didik L/P, penerima Program Indonesia Pintar (PIP), kelulusan, kualifikasi pendidik, kondisi ruang kelas (baik/rusak), perpustakaan, UKS, sanitasi, akses internet, akreditasi, serta program pendidikan nonformal (PKBM / Paket A, B, C).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 6. KESEHATAN */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-5">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 6 • Kesehatan</span>
+          </div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Pelayanan Kesehatan & Sarana Masyarakat
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Pelayanan kesehatan berperan penting dalam menjaga kualitas hidup masyarakat, meningkatkan derajat kesehatan, serta mendukung pencegahan dan penanganan penyakit. Pelayanan mencakup kesehatan dasar, kesehatan ibu dan anak (KIA), imunisasi, pemantauan tumbuh kembang balita, keluarga berencana, serta pencegahan stunting.
+          </p>
+        </div>
+
+        <div className="grid md:grid-cols-12 gap-5 items-start">
+          {/* Faskes Kecamatan BPS */}
+          <div className="md:col-span-5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
+            <div className="p-3.5 bg-[#05231F] text-white">
+              <p className="font-sans font-bold uppercase text-xs tracking-wider">Fasilitas Kesehatan Kecamatan</p>
+              <p className="text-[10px] text-cyan-300">BPS Gandrungmangu Dalam Angka 2025 (Tahun 2024)</p>
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100/80 dark:bg-white/5 text-slate-700 dark:text-slate-300 uppercase text-[10px] font-sans">
+                <tr>
+                  <th className="px-3 sm:px-4 py-2 font-bold">Jenis Fasilitas</th>
+                  <th className="px-3 sm:px-4 py-2 font-bold text-right">Desa yang Memiliki</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                {faskesKecamatan.map((row, idx) => (
+                  <tr key={idx} className={idx % 2 === 0 ? "hover:bg-black/5 dark:hover:bg-white/5 transition-colors" : "bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"}>
+                    <td className="px-3 sm:px-4 py-2 font-medium text-slate-800 dark:text-slate-200">{row.jenis}</td>
+                    <td className="px-3 sm:px-4 py-2 font-black text-slate-900 dark:text-white text-right">{row.jumlah} desa</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="p-2.5 bg-slate-50/70 dark:bg-white/[0.02] border-t border-slate-200/70 dark:border-white/5 text-[10px] text-slate-500 italic">
+              *Angka di atas merupakan jumlah desa di tingkat kecamatan yang memiliki fasilitas, bukan jumlah fasilitas di Desa KARANGGINTUNG.
+            </div>
+          </div>
+
+          {/* Layanan Kesehatan Desa KARANGGINTUNG */}
+          <div className="md:col-span-7 p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-3">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white font-sans font-bold uppercase text-xs sm:text-sm">
+              <Stethoscope className="h-4 w-4 text-[#047857] dark:text-cyan-300" />
+              <span>Sarana dan Layanan Kesehatan Desa KARANGGINTUNG</span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Informasi mengenai nama dan lokasi Posyandu, praktik bidan desa, dokter, apotek, dan puskesmas pembantu diverifikasi bersama Pemerintah Desa KARANGGINTUNG dan instansi kesehatan terkait. Fokus pelayanan di desa mencakup:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              {[
+                { title: 'Jaringan Posyandu Warga', desc: 'Pelayanan rutin per wilayah RW di Desa KARANGGINTUNG' },
+                { title: 'Kesehatan Ibu & Anak (KIA)', desc: 'Pemeriksaan kehamilan & pasca persalinan' },
+                { title: 'Tumbuh Kembang & Imunisasi', desc: 'Penimbangan balita, vitamin A, & imunisasi lengkap' },
+                { title: 'Pencegahan Stunting', desc: 'Pemberian makanan tambahan (PMT) & edukasi gizi' },
+                { title: 'Keluarga Berencana (KB)', desc: 'Konseling dan pelayanan kontrasepsi masyarakat' },
+                { title: 'Rujukan Puskesmas', desc: 'Akses mudah sekitar 14 km menuju pusat kecamatan' },
+              ].map((item, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-0.5">
+                  <p className="font-bold text-slate-900 dark:text-white">{item.title}</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-500 leading-tight">{item.desc}</p>
                 </div>
-                <div className="pt-2 sm:pt-4 border-t border-slate-50 flex items-center justify-between text-primary font-black uppercase text-[8px] sm:text-[9px] tracking-wider">
-                  <span>Wilayah Administratif</span>
-                  <ChevronRight className="h-3 w-3 sm:h-3.5 sm:w-3.5 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </CardContent>
-            </Card>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 7 & 8. PERTANIAN, PEREKONOMIAN, DAN INFRASTRUKTUR */}
+      <div className="grid md:grid-cols-12 gap-5 items-stretch">
+        {/* 7. PERTANIAN & PEREKONOMIAN */}
+        <div className="md:col-span-6 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-7 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-3 flex flex-col justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+              <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+              <span>Bagian 7 • Pertanian & Perekonomian</span>
+            </div>
+            <h4 className="text-base sm:text-xl font-sans font-bold tracking-tight text-slate-900 dark:text-white">
+              Sektor Pertanian & Ekonomi Kerakyatan
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Sektor pertanian merupakan salah satu aspek yang relevan dalam menggambarkan kehidupan dan potensi ekonomi masyarakat Desa KARANGGINTUNG. Ketersediaan lahan sawah produktif, perkebunan rakyat, kelompok tani, peternakan, serta usaha mikro dan perdagangan menjadi penggerak perekonomian desa.
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+            <p className="font-bold text-slate-900 dark:text-white uppercase text-[10px]">Catatan Metodologi BPS:</p>
+            <p className="leading-relaxed">
+              Publikasi <em>Kecamatan Gandrungmangu Dalam Angka 2025</em> memuat data pertanian dan perekonomian tingkat kecamatan. Angka agregat kecamatan tidak langsung digunakan sebagai angka produksi Desa KARANGGINTUNG tanpa data inventarisasi lokal desa.
+            </p>
+          </div>
+        </div>
+
+        {/* 8. INFRASTRUKTUR, TRANSPORTASI & KOMUNIKASI */}
+        <div className="md:col-span-6 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-7 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-3 flex flex-col justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+              <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+              <span>Bagian 8 • Infrastruktur & Transportasi</span>
+            </div>
+            <h4 className="text-base sm:text-xl font-sans font-bold tracking-tight text-slate-900 dark:text-white">
+              Aksesibilitas & Sarana Penghubung
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Desa KARANGGINTUNG berjarak <strong>14 km dari ibu kota Kecamatan Gandrungmangu</strong> dan <strong>58 km dari ibu kota Kabupaten Cilacap</strong>. Data BPS Podes 2024 mencatat bahwa seluruh 14 desa di Kecamatan Gandrungmangu memiliki akses transportasi darat aktif sepanjang tahun, penerangan jalan utama listrik pemerintah (PLN), serta bahan bakar memasak mayoritas Elpiji 3 kg.
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+            <p className="font-bold text-slate-900 dark:text-white uppercase text-[10px]">Inventarisasi Sarana Fisik:</p>
+            <p className="leading-relaxed">
+              Informasi rinci tentang kondisi jalan desa, jembatan, saluran irigasi teknis, penerangan lingkungan, jaringan internet desa, sarana air bersih, dan fasilitas umum terus dimutakhirkan melalui dokumen inventarisasi Pemerintah Desa KARANGGINTUNG.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 10. POTENSI DAN ARAH PEMBANGUNAN DESA */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-4">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 10 • Potensi dan Arah Pembangunan</span>
+          </div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Arah Prioritas Pembangunan Desa KARANGGINTUNG
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Pengembangan Desa KARANGGINTUNG diarahkan secara terpadu berdasarkan data desa mutakhir, kebutuhan masyarakat, dokumen perencanaan (RPJMDes & RKPDes), serta hasil musyawarah desa melalui fokus prioritas:
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-1">
+          {[
+            {
+              title: 'Pelayanan Publik',
+              desc: 'Peningkatan kualitas layanan administrasi yang cepat, ramah, dan berbasis digital.',
+              icon: ShieldCheck,
+            },
+            {
+              title: 'Kelembagaan Warga',
+              desc: 'Penguatan kapasitas RT, RW, BPD, PKK, Posyandu, dan Karang Taruna desa.',
+              icon: Users,
+            },
+            {
+              title: 'Ekonomi Lokal',
+              desc: 'Pengembangan pertanian pangan, usaha mikro (UMKM), dan perdagangan warga.',
+              icon: Store,
+            },
+            {
+              title: 'Infrastruktur Desa',
+              desc: 'Peningkatan jalan desa, saluran irigasi sawah, dan fasilitas publik.',
+              icon: Milestone,
+            },
+            {
+              title: 'Pendidikan & Kesehatan',
+              desc: 'Perlindungan kesehatan keluarga, pencegahan stunting, dan akses sekolah.',
+              icon: GraduationCap,
+            },
+          ].map((item, idx) => (
+            <div key={idx} className="p-3.5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-2">
+              <div className="p-2 rounded-xl bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] text-[#047857] dark:text-cyan-300 w-fit">
+                <item.icon className="h-4 w-4" />
+              </div>
+              <p className="font-sans font-bold uppercase text-xs text-slate-900 dark:text-white">{item.title}</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-tight">{item.desc}</p>
+            </div>
           ))}
         </div>
       </div>
 
-      {/* DEMOGRAFI KELOMPOK UMUR & SARANA PENDIDIKAN */}
-      <div className="grid md:grid-cols-12 gap-4 sm:gap-8">
-        {/* KELOMPOK UMUR */}
-        <div className="md:col-span-7 bg-white p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border shadow-xs sm:shadow-sm space-y-3 sm:space-y-6">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="p-1.5 sm:p-2.5 bg-emerald-50 text-emerald-700 rounded-lg sm:rounded-xl">
-              <Users className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div>
-              <h4 className="text-sm sm:text-lg font-black text-slate-900 uppercase font-display">Penduduk Menurut Kelompok Umur</h4>
-              <p className="text-[9px] sm:text-xs text-slate-400 font-bold">Data Kependudukan Tahun 2024</p>
-            </div>
+      {/* 11. SUMBER DATA DAN KETERANGAN */}
+      <div className="bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md p-5 sm:p-8 md:p-10 rounded-[22px] border border-white/10 text-white space-y-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Bagian 11 • Sumber Data dan Keterangan Resmi</span>
           </div>
-          <p className="text-[10px] sm:text-xs text-slate-600 leading-relaxed font-medium">
-            Komposisi penduduk menunjukkan dominasi jumlah usia muda dan produktif sebagai modal utama pembangunan desa.
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-white">
+            Rujukan Statistik Resmi Profil Desa KARANGGINTUNG
+          </h3>
+          <p className="text-xs text-slate-300">
+            Sumber utama data statistik dalam profil ini bersumber dari publikasi resmi:
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-3">
-            {ageGroups.map((item, idx) => (
-              <div key={idx} className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-0.5">
-                <p className="text-[8px] min-[380px]:text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider">{item.group}</p>
-                <p className="text-xs sm:text-base font-black text-slate-900 font-display">{item.count.toLocaleString('id-ID')} <span className="text-[8px] sm:text-[10px] font-normal text-slate-500">jiwa</span></p>
-              </div>
-            ))}
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5 text-xs">
+          <p className="font-bold text-cyan-300 text-sm">
+            Badan Pusat Statistik Kabupaten Cilacap. <em>Kecamatan Gandrungmangu Dalam Angka 2025</em>, Volume 36, 2025.
+          </p>
+          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-2 text-slate-300">
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 1.1</p>
+              <p className="text-[11px]">Luas daerah menurut desa/kelurahan, tahun 2024 (7,17 km²).</p>
+            </div>
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 1.2</p>
+              <p className="text-[11px]">Jarak ke ibu kota kecamatan (14 km) dan kabupaten (58 km).</p>
+            </div>
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 2.1.1</p>
+              <p className="text-[11px]">Jumlah wilayah administrasi: 7 RW dan 43 RT (tahun 2024).</p>
+            </div>
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 3.1</p>
+              <p className="text-[11px]">Penduduk (7.254 jiwa), kepadatan (1.012 jiwa/km²), sex ratio (102,91).</p>
+            </div>
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 4.1.1–4.1.4</p>
+              <p className="text-[11px]">Fasilitas, sekolah, guru, dan murid di tingkat kecamatan.</p>
+            </div>
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-mono text-[10px] text-cyan-300">Tabel 4.2.1</p>
+              <p className="text-[11px]">Keberadaan sarana kesehatan menurut jenis fasilitas di kecamatan.</p>
+            </div>
           </div>
         </div>
 
-        {/* SARANA PENDIDIKAN */}
-        <div className="md:col-span-5 bg-white p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border shadow-xs sm:shadow-sm space-y-3 sm:space-y-6">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="p-1.5 sm:p-2.5 bg-blue-50 text-blue-700 rounded-lg sm:rounded-xl">
-              <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div>
-              <h4 className="text-sm sm:text-lg font-black text-slate-900 uppercase font-display">Lembaga Pendidikan</h4>
-              <p className="text-[9px] sm:text-xs text-slate-400 font-bold">Fasilitas Sekolah Dasar di Desa</p>
-            </div>
+        <p className="text-[11px] text-slate-600 dark:text-slate-300 italic leading-relaxed">
+          <strong>Keterangan:</strong> Data statistik dalam profil ini merujuk pada tahun sebagaimana tercantum dalam publikasi BPS, terutama tahun 2024. Data tersebut tidak otomatis menggambarkan kondisi terkini secara harian. Rincian yang tidak tersedia dalam publikasi BPS dilengkapi melalui sumber resmi Pemerintah Desa KARANGGINTUNG atau instansi terkait.
+        </p>
+      </div>
+
+      {/* TABEL LENGKAP REKAPITULASI DATA */}
+      <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 md:p-10 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+            <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+            <span>Rekapitulasi Indikator Utama</span>
           </div>
-          <div className="space-y-1.5 sm:space-y-2">
-            {schools.map((school, i) => (
-              <div key={i} className="flex items-center gap-2 sm:gap-3 p-2 sm:p-2.5 rounded-lg sm:rounded-xl bg-slate-50 border border-slate-100 text-[10.5px] sm:text-xs font-bold text-slate-700">
-                <span className="flex h-4 w-4 sm:h-5 sm:w-5 shrink-0 items-center justify-center rounded-md sm:rounded-lg bg-primary text-white text-[9px] sm:text-[10px]">
-                  {i + 1}
-                </span>
-                <span className="truncate">{school}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-[9.5px] sm:text-[11px] text-slate-500 italic leading-relaxed">
-            *Didukung pula oleh kegiatan pendidikan diniyah, pengajian, dan TPQ di seluruh dusun.
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">
+            Tabel Lengkap Ringkasan <span className="text-[#047857] dark:text-cyan-300">Desa KARANGGINTUNG</span>
+          </h3>
+          <p className="text-slate-500 text-[11px] sm:text-xs font-medium">
+            Rangkuman lengkap indikator geografis, kependudukan, dan administratif berdasarkan data resmi.
           </p>
+        </div>
+
+        <div className="bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden w-full">
+          <table className="w-full text-left text-[11px] sm:text-xs">
+            <thead className="bg-[#05231F] text-white uppercase text-[9px] sm:text-xs font-sans tracking-wider">
+              <tr>
+                <th className="px-3 sm:px-4 py-2.5 sm:py-3.5 font-bold w-1/2">Data Indikator</th>
+                <th className="px-3 sm:px-4 py-2.5 sm:py-3.5 font-bold w-1/2">Keterangan / Nilai Resmi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+              {dataSingkat.map((row, idx) => (
+                <tr key={idx} className={idx % 2 === 0 ? "hover:bg-black/5 dark:hover:bg-white/5 transition-colors" : "bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"}>
+                  <td className="px-3 sm:px-4 py-2.5 sm:py-3 font-bold text-slate-900 dark:text-white break-words leading-tight">{row.label}</td>
+                  <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-slate-600 dark:text-slate-300 font-medium break-words leading-tight">{row.val}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   );
 }
 
-function PotensiTab() {
-  const potentials = [
-    {
-      title: 'Pertanian & Perkebunan',
-      desc: 'Sektor utama penopang mata pencaharian warga berupa padi, jagung, kelapa, singkong, dan tanaman hortikultura produktif.',
+function PotensiTab({ profileData }: { profileData?: any }) {
+  const sevenPotentials = (profileData?.potensiList && profileData.potensiList.length > 0)
+    ? profileData.potensiList.map((p: any, idx: number) => ({
+      title: p.title || `Potensi ${idx + 1}`,
+      desc: p.desc || '',
       icon: Sprout,
-      color: 'text-emerald-700',
-      bg: 'bg-emerald-50'
-    },
-    {
-      title: 'Peternakan Rakyat',
-      desc: 'Usaha ternak sapi, kambing, ayam, dan itik sebagai tabungan ekonomi dan penopang ketahanan pangan hewani.',
-      icon: Beef,
-      color: 'text-amber-700',
-      bg: 'bg-amber-50'
-    },
-    {
-      title: 'UMKM & Industri Rumahan',
-      desc: 'Perdagangan, warung sembako, kuliner lokal, industri makanan olahan rumahan, dan aneka kerajinan masyarakat.',
-      icon: Store,
-      color: 'text-rose-700',
-      bg: 'bg-rose-50'
-    },
-    {
-      title: 'Potensi Wisata & Budaya',
-      desc: 'Keindahan alam pedesaan asri, potensi sumber daya alam lestari, serta tradisi lokal dan seni sedekah bumi.',
-      icon: Landmark,
-      color: 'text-teal-700',
-      bg: 'bg-teal-50'
-    },
-  ];
+      color: p.color || 'text-[#047857] dark:text-emerald-400',
+    }))
+    : [
+      {
+        title: '1. Potensi Pertanian & Hortikultura',
+        desc: profileData?.potensiPertanian || profileData?.sektorPertanian || 'Dengan luas wilayah 7,17 km² (717 Ha), sektor pertanian pangan (padi sawah, palawija, hortikultura, dan tanaman biofarmaka) menjadi penopang utama ekonomi warga Desa KARANGGINTUNG.',
+        icon: Sprout,
+        color: 'text-[#047857] dark:text-emerald-400',
+      },
+      {
+        title: '2. Potensi Pasar KARANGGINTUNG & UMKM',
+        desc: profileData?.potensiUmkm || profileData?.sektorUMKM || 'Keberadaan Pasar KARANGGINTUNG serta usaha mikro, perdagangan, dan jasa rumah tangga di 7 RW / 43 RT menjadi penggerak perputaran ekonomi lokal, diperkuat sinergi BUMDes & BUMDesma Mandiri Gandrungmangu.',
+        icon: Store,
+        color: 'text-orange-600 dark:text-orange-400',
+      },
+      {
+        title: '3. Potensi Peternakan & Perikanan',
+        desc: profileData?.sektorPeternakan || 'Pengembangan peternakan rakyat (unggas, kambing, sapi) dan budidaya perikanan air tawar untuk diversifikasi pendapatan dan pemenuhan protein warga desa.',
+        icon: Users,
+        color: 'text-[#047857] dark:text-cyan-300',
+      },
+      {
+        title: '4. Bonus Demografi & Pemuda Produktif',
+        desc: 'Sebanyak 4.955 jiwa (68,31% penduduk Desa KARANGGINTUNG berdasarkan BPS 2025) berada pada usia produktif 15–64 tahun — modal SDM unggul bagi kewirausahaan muda, Karang Taruna, dan inovasi desa.',
+        icon: Target,
+        color: 'text-blue-600 dark:text-blue-400',
+      },
+      {
+        title: '5. Potensi Sosial Budaya & Kearifan Lokal',
+        desc: 'Pelestarian tradisi leluhur, kesenian lokal, semangat gotong royong warga, musyawarah desa, dan nilai keteladanan yang diwariskan turun-temurun.',
+        icon: Sparkles,
+        color: 'text-purple-600 dark:text-purple-400',
+      },
+      {
+        title: '6. Potensi Ekonomi Digital',
+        desc: 'Pemanfaatan teknologi informasi untuk pelayanan publik online, transparansi informasi, promosi produk UMKM desa, dan publikasi potensi desa ke pasar luas.',
+        icon: Laptop,
+        color: 'text-cyan-600 dark:text-cyan-400',
+      },
+      {
+        title: '7. Potensi Ketahanan Pangan',
+        desc: 'Pengembangan sektor pertanian dan aktivitas ekonomi masyarakat desa untuk memperkuat ketersediaan, keterjangkauan, dan ketahanan pangan desa secara mandiri.',
+        icon: Sprout,
+        color: 'text-green-700 dark:text-green-400',
+      },
+    ];
+
+  const strategiList = (profileData?.strategiUmkm && profileData.strategiUmkm.length > 0)
+    ? profileData.strategiUmkm
+    : [
+      "Peningkatan kualitas produk lokal",
+      "Pengemasan & standardisasi produk",
+      "Pemasaran digital berbasis media sosial & web",
+      "Perluasan jaringan pemasaran antarwilayah",
+      "Peningkatan kapasitas & pelatihan pelaku usaha",
+      "Penguatan kelembagaan ekonomi masyarakat",
+      "Pengembangan produk unggulan khas desa",
+      "Pemanfaatan teknologi informasi pemasaran",
+    ];
+
+  const infraList = (profileData?.infrastrukturPembangunan && profileData.infrastrukturPembangunan.length > 0)
+    ? profileData.infrastrukturPembangunan
+    : [
+      "Pembangunan dan pemeliharaan jalan desa serta jalan lingkungan",
+      "Normalisasi dan perbaikan saluran irigasi pertanian",
+      "Penyediaan dan peningkatan sarana air bersih warga",
+      "Fasilitas umum, fasilitas sosial, dan sarana ekonomi",
+    ];
 
   return (
-    <div className="space-y-6 sm:space-y-16">
-      <div className="text-center space-y-1.5 sm:space-y-4 max-w-3xl mx-auto">
-        <Badge className="bg-emerald-50 text-emerald-700 font-black uppercase text-[8px] sm:text-[10px] tracking-widest px-2.5 sm:px-4 py-1 sm:py-1.5 border-none shadow-xs">
-          Potensi Ekonomi & Kemasyarakatan
-        </Badge>
-        <h2 className="text-xl sm:text-4xl md:text-5xl font-black text-slate-900 uppercase font-display italic">
-          Potensi <span className="text-primary not-italic">Unggulan Desa</span>
+    <div className="space-y-6 sm:space-y-12">
+      <div className="text-center space-y-2 max-w-3xl mx-auto">
+        <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-wider text-[#047857] dark:text-cyan-300 uppercase">
+          <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+          <span>Potensi Unggulan & Pilar Ekonomi</span>
+          <span className="w-5 h-[2px] bg-[#047857] dark:bg-cyan-400 shrink-0" />
+        </div>
+        <h2 className="text-2xl sm:text-4xl md:text-5xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-none">
+          Potensi <span className="text-[#047857] dark:text-cyan-300">Unggulan Desa</span>
         </h2>
-        <p className="text-slate-500 font-bold uppercase text-[8.5px] sm:text-[10px] tracking-[0.2em] sm:tracking-[0.4em]">Sektor Pertanian, Peternakan, UMKM, dan Modal Sosial</p>
+        <p className="text-slate-500 font-bold uppercase text-[10px] sm:text-xs tracking-wider">
+          Pertanian • UMKM • Sumber Daya Manusia • Kepemudaan • Budaya • Ekonomi Digital • Ketahanan Pangan
+        </p>
       </div>
 
-      {/* 4 Potensi Cards (2 Kolom di Mobile) */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-6 md:gap-8">
-        {potentials.map((item, i) => (
-          <Card key={i} className="rounded-xl sm:rounded-3xl md:rounded-[2.5rem] border-none shadow-xs sm:shadow-sm hover:shadow-2xl transition-all duration-300 bg-white group flex flex-col h-full">
-            <CardContent className="p-3 min-[380px]:p-3.5 sm:p-8 md:p-10 flex flex-col h-full space-y-2 sm:space-y-6">
-              <div className={cn("w-8 h-8 sm:w-16 sm:h-16 rounded-xl sm:rounded-3xl flex items-center justify-center transition-transform group-hover:rotate-12 group-hover:scale-110 shrink-0", item.bg, item.color)}>
-                <item.icon className="h-4 w-4 sm:h-8 sm:w-8" />
+      {/* 7 POTENSI UNGGULAN GRID */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {sevenPotentials.map((item: any, i: number) => {
+          const IconComp = item.icon || Sprout;
+          return (
+            <div
+              key={i}
+              className={cn(
+                "bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-2xl sm:rounded-[22px] border border-slate-200/80 dark:border-white/10 hover:border-[#047857]/60 transition-all duration-300 group flex flex-col justify-between p-5 sm:p-7",
+                i === 6 ? "sm:col-span-2 lg:col-span-1" : ""
+              )}
+            >
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 flex items-center justify-center transition-transform group-hover:scale-110 shrink-0">
+                  <IconComp className={cn("h-6 w-6", item.color)} />
+                </div>
+                <div className="space-y-1.5">
+                  <h4 className="text-sm sm:text-base font-sans font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                    {item.title}
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                    {item.desc}
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1 sm:space-y-3 flex-1">
-                <h4 className="text-xs min-[380px]:text-sm sm:text-xl font-black uppercase tracking-tight text-slate-800 leading-tight font-display line-clamp-2">{item.title}</h4>
-                <p className="text-[9.5px] sm:text-sm text-slate-600 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
-                  {item.desc}
-                </p>
-              </div>
-              <div className="w-5 h-0.5 sm:w-8 sm:h-1 bg-secondary rounded-full group-hover:w-full transition-all duration-500" />
-            </CardContent>
-          </Card>
-        ))}
+              <div className="w-8 h-1 bg-[#047857] dark:bg-cyan-400 rounded-full group-hover:w-full transition-all duration-300 mt-4" />
+            </div>
+          );
+        })}
       </div>
 
-      {/* MODAL SOSIAL, KEAGAMAAN & GOTONG ROYONG (3 Kolom di Mobile) */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-6">
-        <div className="p-2 min-[380px]:p-2.5 sm:p-8 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-1.5 sm:space-y-4">
-          <div className="p-1.5 sm:p-3 bg-emerald-50 text-emerald-700 w-fit rounded-lg sm:rounded-2xl shrink-0"><Users className="h-3.5 w-3.5 sm:h-6 sm:w-6" /></div>
-          <h4 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase font-display line-clamp-2">Gotong Royong</h4>
-          <p className="text-[8.5px] sm:text-xs text-slate-600 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
-            Nilai kebersamaan, kerja bakti, dan tradisi sedekah bumi yang dirawat turun temurun.
+      {/* STRATEGI PENGEMBANGAN UMKM & INFRASTRUKTUR */}
+      <div className="grid md:grid-cols-12 gap-5 sm:gap-8">
+        {/* 10. PEREKONOMIAN & UMKM */}
+        <div className="md:col-span-7 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl text-[#047857] dark:text-cyan-300">
+              <Store className="h-5 w-5" />
+            </div>
+            <div>
+              <h4 className="text-base sm:text-xl font-sans font-bold text-slate-900 dark:text-white">Arah Pengembangan UMKM Desa</h4>
+              <p className="text-[10px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider">Pemberdayaan Usaha Mikro & Rumah Tangga</p>
+            </div>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Selain sektor pertanian, usaha mikro, kecil, perdagangan, jasa, serta berbagai usaha rumah tangga memiliki potensi besar untuk dikembangkan sebagai sumber pendapatan masyarakat melalui strategi:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] sm:text-xs">
+            {strategiList.map((pt: string, idx: number) => (
+              <div key={idx} className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 text-slate-800 dark:text-slate-200">
+                <Check className="h-3.5 w-3.5 text-[#047857] dark:text-cyan-300 shrink-0" />
+                <span className="font-semibold leading-tight">{pt}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 17. INFRASTRUKTUR & PEMBANGUNAN DESA */}
+        <div className="md:col-span-5 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-5 sm:p-8 rounded-[22px] border border-slate-200/80 dark:border-white/10 space-y-4 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-2xl text-[#047857] dark:text-cyan-300">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-base sm:text-xl font-sans font-bold text-slate-900 dark:text-white">Infrastruktur & Pembangunan</h4>
+                <p className="text-[10px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider">Pondasi Mobilitas & Perekonomian</p>
+              </div>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Pembangunan infrastruktur merupakan salah satu bagian penting dalam mendukung aktivitas masyarakat Desa KARANGGINTUNG secara berkelanjutan:
+            </p>
+            <div className="space-y-2 text-[11px] sm:text-xs">
+              {infraList.map((infra: string, idx: number) => (
+                <div key={idx} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/5 text-slate-800 dark:text-slate-200">
+                  <CheckCircle2 className="h-4 w-4 text-[#047857] dark:text-cyan-300 shrink-0 mt-0.5" />
+                  <span className="font-medium leading-tight">{infra}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 italic pt-3 border-t border-slate-200/70 dark:border-white/10">
+            Dilaksanakan dengan mengedepankan prinsip perencanaan partisipatif, pemerataan, keberlanjutan, dan pemanfaatan potensi lokal.
+          </p>
+        </div>
+      </div>
+
+      {/* 12. KEHIDUPAN SOSIAL, 13. KEAGAMAAN, 15. KESEHATAN */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+        <div className="p-5 sm:p-6 rounded-2xl sm:rounded-[20px] bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-2.5">
+          <div className="p-2 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-cyan-300 w-fit rounded-xl shrink-0"><Users className="h-5 w-5" /></div>
+          <h4 className="text-xs sm:text-base font-sans font-black text-slate-900 dark:text-white uppercase tracking-tight">Sosial & Gotong Royong</h4>
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Kehidupan sosial tumbuh dari semangat kebersamaan, musyawarah desa, partisipasi aktif warga, dan gotong royong yang menjadi modal sosial utama pembangunan desa.
           </p>
         </div>
 
-        <div className="p-2 min-[380px]:p-2.5 sm:p-8 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-1.5 sm:space-y-4">
-          <div className="p-1.5 sm:p-3 bg-amber-50 text-amber-700 w-fit rounded-lg sm:rounded-2xl shrink-0"><Heart className="h-3.5 w-3.5 sm:h-6 sm:w-6" /></div>
-          <h4 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase font-display line-clamp-2">Keagamaan</h4>
-          <p className="text-[8.5px] sm:text-xs text-slate-600 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
-            Aktivitas pengajian rutin, masjid/musala aktif, dan pendidikan karakter generasi desa.
+        <div className="p-5 sm:p-6 rounded-2xl sm:rounded-[20px] bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-2.5">
+          <div className="p-2 bg-[#F2F6F4] dark:bg-white/[0.04] text-orange-600 dark:text-orange-400 w-fit rounded-xl shrink-0"><Heart className="h-5 w-5" /></div>
+          <h4 className="text-xs sm:text-base font-sans font-black text-slate-900 dark:text-white uppercase tracking-tight">Kehidupan Keagamaan</h4>
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Majelis taklim, kegiatan peribadatan, peringatan hari besar keagamaan, serta solidaritas sosial memperkuat nilai kebersamaan, toleransi, dan keharmonisan antarwarga.
           </p>
         </div>
 
-        <div className="p-2 min-[380px]:p-2.5 sm:p-8 rounded-xl sm:rounded-3xl bg-white border border-slate-100 shadow-xs sm:shadow-sm space-y-1.5 sm:space-y-4">
-          <div className="p-1.5 sm:p-3 bg-blue-50 text-blue-700 w-fit rounded-lg sm:rounded-2xl shrink-0"><TrendingUp className="h-3.5 w-3.5 sm:h-6 sm:w-6" /></div>
-          <h4 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase font-display line-clamp-2">SDM Produktif</h4>
-          <p className="text-[8.5px] sm:text-xs text-slate-600 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
-            Penduduk mayoritas usia produktif siap menggerakkan kemajuan perekonomian mandiri.
+        <div className="p-5 sm:p-6 rounded-2xl sm:rounded-[20px] bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] border border-slate-200/80 dark:border-white/10 space-y-2.5">
+          <div className="p-2 bg-[#F2F6F4] dark:bg-white/[0.04] text-[#047857] dark:text-emerald-400 w-fit rounded-xl shrink-0"><Stethoscope className="h-5 w-5" /></div>
+          <h4 className="text-xs sm:text-base font-sans font-black text-slate-900 dark:text-white uppercase tracking-tight">Kesehatan Masyarakat</h4>
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            Didukung kader kesehatan, Posyandu, program pencegahan stunting, kesehatan ibu & anak (KIA), lansia, serta sosialisasi pola hidup bersih dan sehat (PHBS).
           </p>
         </div>
       </div>
@@ -1175,7 +2192,878 @@ function PotensiTab() {
   );
 }
 
-function GaleriTab({ youtubeEmbedUrl, newsData, isLoadingNews }: { youtubeEmbedUrl: string | null, newsData?: any[] | null, isLoadingNews?: boolean }) {
+// --- DEFAULT DATA JALAN KABUPATEN & JALAN DESA (SUMBER: SOLID GANDRUNGMANGU) ---
+const DEFAULT_JALAN_KABUPATEN: JalanKabupatenItem[] = SOLID_JALAN_KABUPATEN_KARANGGINTUNG;
+
+const DEFAULT_JALAN_DESA: JalanDesaItem[] = SOLID_JALAN_DESA_KARANGGINTUNG;
+
+function extractYouTubeId(url?: string): string | null {
+  if (!url) return null;
+  const cleanUrl = url.trim();
+  if (!cleanUrl) return null;
+
+  // 1. Direct 11-char ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(cleanUrl)) {
+    return cleanUrl;
+  }
+
+  // 2. Standard watch URL with v parameter anywhere: ?v=ID or &v=ID
+  const vParamMatch = cleanUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (vParamMatch && vParamMatch[1]) {
+    return vParamMatch[1];
+  }
+
+  // 3. youtu.be/ID, youtube.com/shorts/ID, youtube.com/embed/ID, youtube.com/live/ID, youtube.com/v/ID
+  const pathMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
+  if (pathMatch && pathMatch[1]) {
+    return pathMatch[1];
+  }
+
+  // 4. Fallback broad regex for any 11-char ID preceded by slash or equal sign
+  const broadMatch = cleanUrl.match(/(?:[=\/])([a-zA-Z0-9_-]{11})(?:[?&#\s]|$)/);
+  if (broadMatch && broadMatch[1]) {
+    return broadMatch[1];
+  }
+
+  return null;
+}
+
+function getYouTubeThumbnail(url?: string): string | null {
+  const id = extractYouTubeId(url);
+  if (!id) return null;
+  return `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+}
+
+// --- KOMPONEN TAB: JALAN KABUPATEN ---
+function JalanKabupatenTab({ data, isLoading }: { data: JalanKabupatenItem[]; isLoading: boolean }) {
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
+  const [search, setSearch] = useState('');
+  const [activeMedia, setActiveMedia] = useState<{ type: 'photo' | 'video'; url: string; title: string } | null>(null);
+
+  const displayData = useMemo(() => {
+    const source = (data && data.length > 0) ? data : DEFAULT_JALAN_KABUPATEN;
+    if (!search.trim()) return source;
+    const q = search.toLowerCase();
+    return source.filter(item =>
+      item.namaRuas.toLowerCase().includes(q) ||
+      item.noRuas.toLowerCase().includes(q) ||
+      (item.pangkalRuas && item.pangkalRuas.toLowerCase().includes(q)) ||
+      (item.ujungRuas && item.ujungRuas.toLowerCase().includes(q))
+    );
+  }, [data, search]);
+
+  const stats = useMemo(() => {
+    const source = (data && data.length > 0) ? data : DEFAULT_JALAN_KABUPATEN;
+    const totalPanjang = source.reduce((acc, curr) => acc + (Number(curr.panjangRuas) || 0), 0);
+    const totalBaik = source.reduce((acc, curr) => acc + (Number(curr.kondisiBaik) || 0), 0);
+    const totalSedang = source.reduce((acc, curr) => acc + (Number(curr.kondisiSedang) || 0), 0);
+    const totalRusak = source.reduce((acc, curr) => acc + (Number(curr.kondisiRusakRingan) || 0) + (Number(curr.kondisiRusakBerat) || 0), 0);
+    const mantapPercent = totalPanjang > 0 ? Math.round(((totalBaik + totalSedang) / totalPanjang) * 100) : 100;
+    return {
+      count: source.length,
+      totalPanjangKm: (totalPanjang / 1000).toFixed(2),
+      mantapPercent,
+      totalRusakM: totalRusak
+    };
+  }, [data]);
+
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-white/10">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full text-[#047857] dark:text-cyan-300 text-xs font-bold uppercase tracking-wider px-3.5 py-1">
+            <span className="w-2 h-2 rounded-full bg-[#047857] shrink-0" />
+            <span>Infrastruktur Wilayah</span>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-tight">
+            Data Ruas <span className="text-[#047857] dark:text-cyan-300">Jalan Kabupaten</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+            Inventarisasi teknis ruas jalan kabupaten yang melintasi dan menghubungkan Desa KARANGGINTUNG dengan pusat kecamatan dan daerah sekitar.
+          </p>
+        </div>
+
+        {/* VIEW TOGGLE */}
+        <div className="flex items-center gap-1.5 p-1.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-full border border-slate-200/80 dark:border-white/10 self-start md:self-auto">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setViewMode('card')}
+            className={cn(
+              "rounded-full text-xs font-bold uppercase tracking-wider gap-1.5 h-8 px-3.5 transition-all",
+              viewMode === 'card' ? "bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-white" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Kartu Visual</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setViewMode('table')}
+            className={cn(
+              "rounded-full text-xs font-bold uppercase tracking-wider gap-1.5 h-8 px-3.5 transition-all",
+              viewMode === 'table' ? "bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-white" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <TableIcon className="w-3.5 h-3.5" />
+            <span>Tabel Lengkap</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* STATISTIK RINGKAS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Ruas Terdaftar</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-slate-900 dark:text-white">{stats.count} <span className="text-xs font-sans font-bold text-slate-500">Ruas</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Panjang</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-[#047857] dark:text-cyan-300">{stats.totalPanjangKm} <span className="text-xs font-sans font-bold text-slate-500">KM</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Tingkat Kemantapan</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-emerald-600 dark:text-emerald-400">{stats.mantapPercent}% <span className="text-xs font-sans font-bold text-slate-500">Mantap</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Perlu Penanganan</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-amber-600 dark:text-amber-400">{stats.totalRusakM} <span className="text-xs font-sans font-bold text-slate-500">Meter</span></p>
+        </div>
+      </div>
+
+      {/* SEARCH BAR */}
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari nomor ruas, nama jalan, pangkal, atau ujung ruas..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700 dark:focus:ring-cyan-400 text-slate-900 dark:text-white placeholder:text-slate-500"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 text-xs"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* CONTENT: CARD VIEW ATAU TABLE VIEW */}
+      {isLoading ? (
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Skeleton className="h-64 rounded-3xl" />
+          <Skeleton className="h-64 rounded-3xl" />
+        </div>
+      ) : displayData.length === 0 ? (
+        <div className="p-10 text-center bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-dashed border-slate-200/80 dark:border-white/20 space-y-2">
+          <Milestone className="w-8 h-8 text-slate-500 mx-auto" />
+          <p className="text-sm font-bold text-slate-900 dark:text-white">Tidak ada ruas jalan yang sesuai pencarian.</p>
+          <p className="text-xs text-slate-500">Silakan ubah kata kunci atau hapus pencarian.</p>
+        </div>
+      ) : viewMode === 'card' ? (
+        <div className="grid sm:grid-cols-2 gap-5">
+          {displayData.map((item) => {
+            const panjang = Number(item.panjangRuas) || 0;
+            const baik = Number(item.kondisiBaik) || 0;
+            const sedang = Number(item.kondisiSedang) || 0;
+            const rRingan = Number(item.kondisiRusakRingan) || 0;
+            const rBerat = Number(item.kondisiRusakBerat) || 0;
+            const baikPct = panjang > 0 ? (baik / panjang) * 100 : 0;
+            const sedangPct = panjang > 0 ? (sedang / panjang) * 100 : 0;
+            const rRinganPct = panjang > 0 ? (rRingan / panjang) * 100 : 0;
+            const rBeratPct = panjang > 0 ? (rBerat / panjang) * 100 : 0;
+            const cleanFotoUrl = item.fotoUrl?.trim() || null;
+            const videoLink = (item.youtubeUrl || item.videoUrl)?.trim() || null;
+            const ytThumbnail = getYouTubeThumbnail(videoLink || undefined);
+            const displayImage = cleanFotoUrl || ytThumbnail;
+            const isVideoThumb = !cleanFotoUrl && !!ytThumbnail;
+
+            return (
+              <div
+                key={item.id}
+                className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10 overflow-hidden flex flex-col justify-between group hover:border-emerald-700/40 dark:hover:border-cyan-400/40 transition-all duration-300"
+              >
+                {/* MEDIA PREVIEW JIKA ADA FOTO ATAU VIDEO */}
+                <div className="relative aspect-[16/9] w-full bg-slate-200 overflow-hidden">
+                  {displayImage ? (
+                    <div className="relative w-full h-full group/media">
+                      <img
+                        src={displayImage}
+                        alt={item.namaRuas}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 cursor-pointer"
+                        onClick={() => {
+                          if (isVideoThumb && videoLink) {
+                            setActiveMedia({ type: 'video', url: videoLink, title: item.namaRuas });
+                          } else if (cleanFotoUrl) {
+                            setActiveMedia({ type: 'photo', url: cleanFotoUrl, title: item.namaRuas });
+                          }
+                        }}
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (target.src.includes('hqdefault.jpg')) {
+                            target.src = target.src.replace('hqdefault.jpg', 'mqdefault.jpg');
+                          }
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+
+                      {/* TOMBOL PLAY BESAR DI TENGAH BILA CUPLIKAN VIDEO YOUTUBE */}
+                      {isVideoThumb && videoLink && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveMedia({ type: 'video', url: videoLink, title: item.namaRuas })}
+                          className="absolute inset-0 flex items-center justify-center cursor-pointer group-hover/media:scale-110 transition-transform"
+                          title="Putar Video YouTube"
+                        >
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-rose-600/95 text-white flex items-center justify-center shadow-xl backdrop-blur-xs hover:bg-rose-600 transition-colors">
+                            <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-white ml-0.5" />
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200 text-slate-500 gap-1.5">
+                      <Milestone className="w-10 h-10 text-stone-300" />
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500">Dokumentasi Ruas Belum Diunggah</span>
+                    </div>
+                  )}
+
+                  <div className="absolute top-3 left-3 bg-slate-900/85 backdrop-blur-md text-white font-mono text-[10px] font-bold px-3 py-1 rounded-full border border-white/20 shadow-xs">
+                    RUAS NO. {item.noRuas}
+                  </div>
+
+                  {/* BADGE CUPLIKAN VIDEO YOUTUBE */}
+                  {isVideoThumb && (
+                    <div className="absolute top-3 right-3 bg-rose-600/90 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs border border-white/20">
+                      <Play className="w-2.5 h-2.5 fill-white" />
+                      <span>Cuplikan Video</span>
+                    </div>
+                  )}
+
+                  {/* TOMBOL AKSI MEDIA (FOTO / VIDEO) */}
+                  <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                    {cleanFotoUrl && (
+                      <button
+                        onClick={() => setActiveMedia({ type: 'photo', url: cleanFotoUrl, title: item.namaRuas })}
+                        className="bg-white/90 hover:bg-white text-slate-900 p-2 rounded-full shadow-md backdrop-blur-md transition-transform hover:scale-110"
+                        title="Perbesar Foto Ruas"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {videoLink && (
+                      <button
+                        onClick={() => setActiveMedia({ type: 'video', url: videoLink, title: item.namaRuas })}
+                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3 py-1.5 rounded-full shadow-md backdrop-blur-md transition-transform hover:scale-105 flex items-center gap-1.5"
+                      >
+                        <Play className="w-3 h-3 fill-white" />
+                        <span>Video</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* DETAIL RUAS KARTU */}
+                <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <h3 className="text-lg sm:text-xl font-display font-semibold text-slate-900 dark:text-white leading-snug">
+                      {item.namaRuas}
+                    </h3>
+                    <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-[#047857] dark:text-cyan-300 shrink-0" />
+                      <span className="truncate">{item.pangkalRuas || '-'}</span>
+                      <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{item.ujungRuas || '-'}</span>
+                    </div>
+                  </div>
+
+                  {/* METRIK PANJANG & LEBAR */}
+                  <div className="grid grid-cols-2 gap-2 p-3.5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-xs">
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Panjang Ruas</p>
+                      <p className="font-sans font-black text-slate-900 dark:text-white text-base">{item.panjangRuas.toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-500">Meter</span></p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Lebar Ruas</p>
+                      <p className="font-sans font-black text-slate-900 dark:text-white text-base">{item.lebarRuas} <span className="text-xs font-normal text-slate-500">Meter</span></p>
+                    </div>
+                  </div>
+
+                  {/* KONDISI PERKERASAN PROGRESS BAR */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <span>Kondisi Ruas Jalan</span>
+                      <span className="text-[#047857] dark:text-cyan-300">Baik: {item.kondisiBaik}m</span>
+                    </div>
+                    <div className="w-full h-3 rounded-full bg-[#F2F6F4] dark:bg-white/[0.04] overflow-hidden flex bg-slate-200/50 dark:bg-black/30 border border-slate-200/80 dark:border-white/5">
+                      {baikPct > 0 && <div style={{ width: `${baikPct}%` }} className="bg-emerald-500 h-full" title={`Baik: ${baik}m`} />}
+                      {sedangPct > 0 && <div style={{ width: `${sedangPct}%` }} className="bg-amber-400 h-full" title={`Sedang: ${sedang}m`} />}
+                      {rRinganPct > 0 && <div style={{ width: `${rRinganPct}%` }} className="bg-orange-500 h-full" title={`Rusak Ringan: ${rRingan}m`} />}
+                      {rBeratPct > 0 && <div style={{ width: `${rBeratPct}%` }} className="bg-rose-600 h-full" title={`Rusak Berat: ${rBerat}m`} />}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1 text-[9px] font-bold text-slate-600 dark:text-slate-500">
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Baik ({item.kondisiBaik}m)</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400" /> Sedang ({item.kondisiSedang}m)</span>
+                      {rRingan > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> Rusak Rng ({rRingan}m)</span>}
+                      {rBerat > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-600" /> Rusak Brt ({rBerat}m)</span>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* TABLE VIEW (10 KOLOM TEKNIS RESMI) */
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#05231F] text-white uppercase text-[10px] font-sans tracking-wider">
+                <tr>
+                  <th className="px-3 py-3.5 font-bold text-center">1. NO RUAS</th>
+                  <th className="px-4 py-3.5 font-bold">2. NAMA RUAS JALAN</th>
+                  <th className="px-3 py-3.5 font-bold">3. PANGKAL RUAS</th>
+                  <th className="px-3 py-3.5 font-bold">4. UJUNG RUAS</th>
+                  <th className="px-3 py-3.5 font-bold text-right">5. PANJANG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right">6. LEBAR (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-emerald-400">7. BAIK (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-amber-300">8. SEDANG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-orange-400">9. RUSAK RG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-rose-400">10. RUSAK BR (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-center">MEDIA</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                {displayData.map((row, idx) => (
+                  <tr key={row.id} className={idx % 2 === 0 ? "hover:bg-black/5 dark:hover:bg-white/5 transition-colors" : "bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"}>
+                    <td className="px-3 py-3 font-mono font-bold text-center text-slate-800 dark:text-slate-200">{row.noRuas}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{row.namaRuas}</td>
+                    <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.pangkalRuas || '-'}</td>
+                    <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.ujungRuas || '-'}</td>
+                    <td className="px-3 py-3 font-mono font-bold text-right text-slate-900 dark:text-white">{Number(row.panjangRuas).toLocaleString('id-ID')}</td>
+                    <td className="px-3 py-3 font-mono text-right text-slate-700 dark:text-slate-300">{row.lebarRuas}</td>
+                    <td className="px-3 py-3 font-mono text-right text-[#047857] dark:text-emerald-400 font-bold">{row.kondisiBaik}</td>
+                    <td className="px-3 py-3 font-mono text-right text-amber-700 dark:text-amber-400">{row.kondisiSedang}</td>
+                    <td className="px-3 py-3 font-mono text-right text-orange-700 dark:text-orange-400">{row.kondisiRusakRingan}</td>
+                    <td className="px-3 py-3 font-mono text-right text-rose-700 dark:text-rose-400">{row.kondisiRusakBerat}</td>
+                    <td className="px-3 py-3 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {row.fotoUrl && (
+                          <button
+                            onClick={() => setActiveMedia({ type: 'photo', url: row.fotoUrl!, title: row.namaRuas })}
+                            className="p-1.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                            title="Lihat Foto"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {(row.videoUrl || row.youtubeUrl) && (
+                          <button
+                            onClick={() => setActiveMedia({ type: 'video', url: (row.videoUrl || row.youtubeUrl)!, title: row.namaRuas })}
+                            className="p-1.5 bg-rose-600 hover:bg-rose-700 rounded-lg text-white transition-colors shadow-xs"
+                            title="Tonton Video"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-white" />
+                          </button>
+                        )}
+                        {!row.fotoUrl && !row.videoUrl && !row.youtubeUrl && (
+                          <span className="text-[10px] text-slate-500 italic">-</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DIALOG LIGHTBOX FOTO / VIDEO PLAYER */}
+      {activeMedia && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-300"
+          onClick={() => setActiveMedia(null)}
+        >
+          <div
+            className="relative bg-[#0f172a] rounded-[22px] overflow-hidden max-w-3xl w-full border border-white/20 shadow-2xl space-y-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 px-6 border-b border-white/10 text-white">
+              <h4 className="text-sm font-sans font-bold tracking-wider truncate pr-4">
+                {activeMedia.title}
+              </h4>
+              <button
+                onClick={() => setActiveMedia(null)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-slate-500 hover:text-white transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-black flex items-center justify-center">
+              {activeMedia.type === 'photo' ? (
+                <img
+                  src={activeMedia.url}
+                  alt={activeMedia.title}
+                  className="max-h-[75vh] w-auto object-contain rounded-xl"
+                />
+              ) : (
+                <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
+                  {extractYouTubeId(activeMedia.url) ? (
+                    <iframe
+                      src={`https://www.youtube-nocookie.com/embed/${extractYouTubeId(activeMedia.url)}?autoplay=1`}
+                      title={activeMedia.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-slate-500 text-xs">
+                      Tautan video YouTube tidak valid.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- KOMPONEN TAB: JALAN DESA ---
+function JalanDesaTab({ data, isLoading }: { data: JalanDesaItem[]; isLoading: boolean }) {
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
+  const [search, setSearch] = useState('');
+  const [activeMedia, setActiveMedia] = useState<{ type: 'photo' | 'video'; url: string; title: string } | null>(null);
+
+  const displayData = useMemo(() => {
+    const source = (data && data.length > 0) ? data : DEFAULT_JALAN_DESA;
+    if (!search.trim()) return source;
+    const q = search.toLowerCase();
+    return source.filter(item =>
+      item.namaJalan.toLowerCase().includes(q) ||
+      item.noUrut.toLowerCase().includes(q) ||
+      (item.pangkal && item.pangkal.toLowerCase().includes(q)) ||
+      (item.ujung && item.ujung.toLowerCase().includes(q)) ||
+      (item.jenisPerkerasan && item.jenisPerkerasan.toLowerCase().includes(q))
+    );
+  }, [data, search]);
+
+  const stats = useMemo(() => {
+    const source = (data && data.length > 0) ? data : DEFAULT_JALAN_DESA;
+    const totalPanjang = source.reduce((acc, curr) => acc + (Number(curr.panjang ?? curr.panjangMeter) || 0), 0);
+    const totalBaik = source.reduce((acc, curr) => acc + (Number(curr.kondisiBaik) || 0), 0);
+    const totalSedang = source.reduce((acc, curr) => acc + (Number(curr.kondisiSedang) || 0), 0);
+    const totalRusak = source.reduce((acc, curr) => acc + (Number(curr.kondisiRusakRingan) || 0) + (Number(curr.kondisiRusakBerat) || 0), 0);
+    const mantapPercent = totalPanjang > 0 ? Math.round(((totalBaik + totalSedang) / totalPanjang) * 100) : 100;
+    return {
+      count: source.length,
+      totalPanjangM: totalPanjang,
+      mantapPercent,
+      totalRusakM: totalRusak
+    };
+  }, [data]);
+
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-white/10">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 bg-[#ECFDF5] dark:bg-cyan-500/15 border border-[#047857]/15 dark:border-cyan-400/25 rounded-full text-[#047857] dark:text-cyan-300 text-xs font-bold uppercase tracking-wider px-3.5 py-1">
+            <span className="w-2 h-2 rounded-full bg-[#047857] shrink-0" />
+            <span>Konektivitas Lingkungan</span>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-tight">
+            Data Ruas <span className="text-[#047857] dark:text-cyan-300">Jalan Desa</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+            Daftar inventarisasi jalan lingkungan, jalan poros desa, serta akses usaha tani di wilayah Pemerintah Desa KARANGGINTUNG.
+          </p>
+        </div>
+
+        {/* VIEW TOGGLE */}
+        <div className="flex items-center gap-1.5 p-1.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-full border border-slate-200/80 dark:border-white/10 self-start md:self-auto">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setViewMode('card')}
+            className={cn(
+              "rounded-full text-xs font-bold uppercase tracking-wider gap-1.5 h-8 px-3.5 transition-all",
+              viewMode === 'card' ? "bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-white" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Kartu Visual</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setViewMode('table')}
+            className={cn(
+              "rounded-full text-xs font-bold uppercase tracking-wider gap-1.5 h-8 px-3.5 transition-all",
+              viewMode === 'table' ? "bg-[#05231F] hover:bg-[#047857] text-white transition-colors text-white" : "bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <TableIcon className="w-3.5 h-3.5" />
+            <span>Tabel Lengkap</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* STATISTIK RINGKAS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Jalan Desa</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-slate-900 dark:text-white">{stats.count} <span className="text-xs font-sans font-bold text-slate-500">Ruas</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Panjang</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-[#047857] dark:text-cyan-300">{stats.totalPanjangM.toLocaleString('id-ID')} <span className="text-xs font-sans font-bold text-slate-500">Meter</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Kondisi Mantap</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-emerald-600 dark:text-emerald-400">{stats.mantapPercent}% <span className="text-xs font-sans font-bold text-slate-500">Mantap</span></p>
+        </div>
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-1">
+          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Perlu Peningkatan</p>
+          <p className="text-2xl sm:text-3xl font-sans font-black text-amber-600 dark:text-amber-400">{stats.totalRusakM} <span className="text-xs font-sans font-bold text-slate-500">Meter</span></p>
+        </div>
+      </div>
+
+      {/* SEARCH BAR */}
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari no urut, nama jalan desa, pangkal, ujung, atau jenis perkerasan..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700 dark:focus:ring-cyan-400 text-slate-900 dark:text-white placeholder:text-slate-500"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 text-xs"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* CONTENT: CARD VIEW ATAU TABLE VIEW */}
+      {isLoading ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Skeleton className="h-64 rounded-3xl" />
+          <Skeleton className="h-64 rounded-3xl" />
+          <Skeleton className="h-64 rounded-3xl" />
+        </div>
+      ) : displayData.length === 0 ? (
+        <div className="p-10 text-center bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-dashed border-slate-200/80 dark:border-white/20 space-y-2">
+          <Milestone className="w-8 h-8 text-slate-500 mx-auto" />
+          <p className="text-sm font-bold text-slate-900 dark:text-white">Tidak ada jalan desa yang sesuai pencarian.</p>
+          <p className="text-xs text-slate-500">Silakan ubah kata kunci atau hapus pencarian.</p>
+        </div>
+      ) : viewMode === 'card' ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {displayData.map((item) => {
+            const pjg = Number(item.panjang ?? item.panjangMeter) || 0;
+            const lbr = Number(item.lebar ?? item.lebarMeter) || 0;
+            const baik = Number(item.kondisiBaik) || 0;
+            const sedang = Number(item.kondisiSedang) || 0;
+            const rRingan = Number(item.kondisiRusakRingan) || 0;
+            const rBerat = Number(item.kondisiRusakBerat) || 0;
+            const baikPct = pjg > 0 ? (baik / pjg) * 100 : 0;
+            const sedangPct = pjg > 0 ? (sedang / pjg) * 100 : 0;
+            const rRinganPct = pjg > 0 ? (rRingan / pjg) * 100 : 0;
+            const rBeratPct = pjg > 0 ? (rBerat / pjg) * 100 : 0;
+            const cleanFotoUrl = item.fotoUrl?.trim() || null;
+            const videoLink = (item.youtubeUrl || item.videoUrl)?.trim() || null;
+            const ytThumbnail = getYouTubeThumbnail(videoLink || undefined);
+            const displayImage = cleanFotoUrl || ytThumbnail;
+            const isVideoThumb = !cleanFotoUrl && !!ytThumbnail;
+
+            return (
+              <div
+                key={item.id}
+                className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10 overflow-hidden flex flex-col justify-between group hover:border-emerald-700/40 transition-all duration-300"
+              >
+                {/* MEDIA PREVIEW JIKA ADA FOTO ATAU VIDEO */}
+                <div className="relative aspect-[16/9] w-full bg-slate-200 overflow-hidden">
+                  {displayImage ? (
+                    <div className="relative w-full h-full group/media">
+                      <img
+                        src={displayImage}
+                        alt={item.namaJalan}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 cursor-pointer"
+                        onClick={() => {
+                          if (isVideoThumb && videoLink) {
+                            setActiveMedia({ type: 'video', url: videoLink, title: item.namaJalan });
+                          } else if (cleanFotoUrl) {
+                            setActiveMedia({ type: 'photo', url: cleanFotoUrl, title: item.namaJalan });
+                          }
+                        }}
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (target.src.includes('hqdefault.jpg')) {
+                            target.src = target.src.replace('hqdefault.jpg', 'mqdefault.jpg');
+                          }
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+
+                      {/* TOMBOL PLAY BESAR DI TENGAH BILA CUPLIKAN VIDEO YOUTUBE */}
+                      {isVideoThumb && videoLink && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveMedia({ type: 'video', url: videoLink, title: item.namaJalan })}
+                          className="absolute inset-0 flex items-center justify-center cursor-pointer group-hover/media:scale-110 transition-transform"
+                          title="Putar Video YouTube"
+                        >
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-rose-600/95 text-white flex items-center justify-center shadow-xl backdrop-blur-xs hover:bg-rose-600 transition-colors">
+                            <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-white ml-0.5" />
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200 text-slate-500 gap-1.5">
+                      <Milestone className="w-10 h-10 text-stone-300" />
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500">Belum Ada Foto Ruas</span>
+                    </div>
+                  )}
+
+                  <div className="absolute top-3 left-3 bg-slate-900/85 backdrop-blur-md text-white font-mono text-[10px] font-bold px-3 py-1 rounded-full border border-white/20 shadow-xs">
+                    NO. {item.noUrut || item.no}
+                  </div>
+
+                  {item.jenisPerkerasan && (
+                    <div className="absolute top-3 right-3 bg-[#05231F]/90 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                      {item.jenisPerkerasan}
+                    </div>
+                  )}
+
+                  {/* BADGE CUPLIKAN VIDEO YOUTUBE */}
+                  {isVideoThumb && (
+                    <div className="absolute bottom-3 left-3 bg-rose-600/90 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs border border-white/20">
+                      <Play className="w-2.5 h-2.5 fill-white" />
+                      <span>Cuplikan Video</span>
+                    </div>
+                  )}
+
+                  {/* TOMBOL AKSI MEDIA (FOTO / VIDEO) */}
+                  <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                    {cleanFotoUrl && (
+                      <button
+                        onClick={() => setActiveMedia({ type: 'photo', url: cleanFotoUrl, title: item.namaJalan })}
+                        className="bg-white/90 hover:bg-white text-slate-900 p-2 rounded-full shadow-md backdrop-blur-md transition-transform hover:scale-110"
+                        title="Perbesar Foto"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {videoLink && (
+                      <button
+                        onClick={() => setActiveMedia({ type: 'video', url: videoLink, title: item.namaJalan })}
+                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3 py-1.5 rounded-full shadow-md backdrop-blur-md transition-transform hover:scale-105 flex items-center gap-1.5"
+                      >
+                        <Play className="w-3 h-3 fill-white" />
+                        <span>Video</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* DETAIL RUAS KARTU */}
+                <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between">
+                  <div className="space-y-1.5">
+                    <h3 className="text-base sm:text-lg font-display font-semibold text-slate-900 dark:text-white leading-snug">
+                      {item.namaJalan}
+                    </h3>
+                    <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-[#047857] dark:text-cyan-300 shrink-0" />
+                      <span className="truncate">{item.pangkal || '-'}</span>
+                      <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{item.ujung || '-'}</span>
+                    </div>
+                  </div>
+
+                  {/* METRIK PANJANG & LEBAR */}
+                  <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-xs">
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Panjang</p>
+                      <p className="font-sans font-black text-slate-900 dark:text-white text-base">{pjg} <span className="text-xs font-normal text-slate-500">M</span></p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Lebar</p>
+                      <p className="font-sans font-black text-slate-900 dark:text-white text-base">{lbr} <span className="text-xs font-normal text-slate-500">M</span></p>
+                    </div>
+                  </div>
+
+                  {/* KONDISI PERKERASAN PROGRESS BAR */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <span>Kondisi Fisik</span>
+                      <span className="text-[#047857] dark:text-cyan-300">Baik: {item.kondisiBaik}m</span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-[#F2F6F4] dark:bg-white/[0.04] overflow-hidden flex bg-slate-200/50 dark:bg-black/30 border border-slate-200/80 dark:border-white/5">
+                      {baikPct > 0 && <div style={{ width: `${baikPct}%` }} className="bg-emerald-500 h-full" title={`Baik: ${baik}m`} />}
+                      {sedangPct > 0 && <div style={{ width: `${sedangPct}%` }} className="bg-amber-400 h-full" title={`Sedang: ${sedang}m`} />}
+                      {rRinganPct > 0 && <div style={{ width: `${rRinganPct}%` }} className="bg-orange-500 h-full" title={`Rusak Ringan: ${rRingan}m`} />}
+                      {rBeratPct > 0 && <div style={{ width: `${rBeratPct}%` }} className="bg-rose-600 h-full" title={`Rusak Berat: ${rBerat}m`} />}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-0.5 text-[9px] font-bold text-slate-600 dark:text-slate-500">
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Baik ({item.kondisiBaik}m)</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400" /> Sedang ({item.kondisiSedang}m)</span>
+                      {rRingan > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> R.Ringan ({rRingan}m)</span>}
+                      {rBerat > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-600" /> R.Berat ({rBerat}m)</span>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* TABLE VIEW (13 KOLOM TEKNIS RESMI) */
+        <div className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#05231F] text-white uppercase text-[10px] font-sans tracking-wider">
+                <tr>
+                  <th className="px-3 py-3.5 font-bold text-center">1. NO</th>
+                  <th className="px-3 py-3.5 font-bold">2. DESA</th>
+                  <th className="px-3 py-3.5 font-bold text-center">3. NO URUT</th>
+                  <th className="px-4 py-3.5 font-bold">4. NAMA JALAN</th>
+                  <th className="px-3 py-3.5 font-bold text-right">5. PANJANG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right">6. LEBAR (M)</th>
+                  <th className="px-3 py-3.5 font-bold">7. PANGKAL</th>
+                  <th className="px-3 py-3.5 font-bold">8. UJUNG</th>
+                  <th className="px-3 py-3.5 font-bold text-cyan-300">9. JENIS PERKERASAN</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-emerald-400">10. BAIK (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-amber-300">11. SEDANG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-orange-400">12. RUSAK RG (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-right text-rose-400">13. RUSAK BR (M)</th>
+                  <th className="px-3 py-3.5 font-bold text-center">MEDIA</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-white/5 bg-transparent">
+                {displayData.map((row, idx) => {
+                  const pjg = Number(row.panjang ?? row.panjangMeter) || 0;
+                  const lbr = Number(row.lebar ?? row.lebarMeter) || 0;
+                  const videoLink = row.youtubeUrl || row.videoUrl;
+
+                  return (
+                    <tr key={row.id} className={idx % 2 === 0 ? "hover:bg-black/5 dark:hover:bg-white/5 transition-colors" : "bg-slate-50/70 dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"}>
+                      <td className="px-3 py-3 font-mono font-bold text-center text-slate-800 dark:text-slate-200">{row.no || idx + 1}</td>
+                      <td className="px-3 py-3 font-bold text-slate-800 dark:text-slate-200">{row.desa || 'KARANGGINTUNG'}</td>
+                      <td className="px-3 py-3 font-mono text-center text-slate-700 dark:text-slate-300">{row.noUrut}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{row.namaJalan}</td>
+                      <td className="px-3 py-3 font-mono font-bold text-right text-slate-900 dark:text-white">{pjg.toLocaleString('id-ID')}</td>
+                      <td className="px-3 py-3 font-mono text-right text-slate-700 dark:text-slate-300">{lbr}</td>
+                      <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.pangkal || '-'}</td>
+                      <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.ujung || '-'}</td>
+                      <td className="px-3 py-3 font-bold text-[#047857] dark:text-cyan-300">{row.jenisPerkerasan || '-'}</td>
+                      <td className="px-3 py-3 font-mono text-right text-[#047857] dark:text-emerald-400 font-bold">{row.kondisiBaik}</td>
+                      <td className="px-3 py-3 font-mono text-right text-amber-700 dark:text-amber-400">{row.kondisiSedang}</td>
+                      <td className="px-3 py-3 font-mono text-right text-orange-700 dark:text-orange-400">{row.kondisiRusakRingan}</td>
+                      <td className="px-3 py-3 font-mono text-right text-rose-700 dark:text-rose-400">{row.kondisiRusakBerat}</td>
+                      <td className="px-3 py-3 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {row.fotoUrl && (
+                            <button
+                              onClick={() => setActiveMedia({ type: 'photo', url: row.fotoUrl!, title: row.namaJalan })}
+                              className="p-1.5 bg-[#F2F6F4] dark:bg-white/[0.04] rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                              title="Lihat Foto"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {videoLink && (
+                            <button
+                              onClick={() => setActiveMedia({ type: 'video', url: videoLink, title: row.namaJalan })}
+                              className="p-1.5 bg-rose-600 hover:bg-rose-700 rounded-lg text-white transition-colors shadow-xs"
+                              title="Tonton Video"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-white" />
+                            </button>
+                          )}
+                          {!row.fotoUrl && !videoLink && (
+                            <span className="text-[10px] text-slate-500 italic">-</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DIALOG LIGHTBOX FOTO / VIDEO PLAYER */}
+      {activeMedia && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-300"
+          onClick={() => setActiveMedia(null)}
+        >
+          <div
+            className="relative bg-[#0f172a] rounded-[22px] overflow-hidden max-w-3xl w-full border border-white/20 shadow-2xl space-y-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 px-6 border-b border-white/10 text-white">
+              <h4 className="text-sm font-sans font-bold tracking-wider truncate pr-4">
+                {activeMedia.title}
+              </h4>
+              <button
+                onClick={() => setActiveMedia(null)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-slate-500 hover:text-white transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-black flex items-center justify-center">
+              {activeMedia.type === 'photo' ? (
+                <img
+                  src={activeMedia.url}
+                  alt={activeMedia.title}
+                  className="max-h-[75vh] w-auto object-contain rounded-xl"
+                />
+              ) : (
+                <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
+                  {extractYouTubeId(activeMedia.url) ? (
+                    <iframe
+                      src={`https://www.youtube-nocookie.com/embed/${extractYouTubeId(activeMedia.url)}?autoplay=1`}
+                      title={activeMedia.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-slate-500 text-xs">
+                      Tautan video YouTube tidak valid.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GaleriTab({ youtubeEmbedUrl, newsData, isLoadingNews, profileData }: { youtubeEmbedUrl: string | null, newsData?: any[] | null, isLoadingNews?: boolean, profileData?: VillageProfileData | null }) {
   const documentationPhotos = useMemo(() => {
     if (!newsData) return [];
     return newsData
@@ -1187,72 +3075,79 @@ function GaleriTab({ youtubeEmbedUrl, newsData, isLoadingNews }: { youtubeEmbedU
       }));
   }, [newsData]);
 
+  const videoHeading = profileData?.videoTitle || "Video Profil Resmi Desa";
+
   return (
-    <div className="space-y-6 sm:space-y-16">
+    <div className="space-y-6 sm:space-y-12">
       {/* Video Profile Section */}
-      <section className="space-y-3 sm:space-y-8">
-        <div className="flex items-center gap-2.5 sm:gap-4">
-          <div className="p-2 sm:p-3 bg-rose-50 text-rose-600 rounded-xl sm:rounded-2xl"><PlayCircle className="h-4 w-4 sm:h-6 sm:w-6" /></div>
-          <h3 className="text-base sm:text-2xl font-black uppercase tracking-tight text-slate-800">Video Profil Resmi Desa</h3>
+      <section className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded-xl bg-[#F2F6F4] dark:bg-white/[0.04]"><PlayCircle className="h-5 w-5" /></div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">{videoHeading}</h3>
         </div>
-        <Card className="rounded-2xl sm:rounded-3xl md:rounded-[3rem] overflow-hidden border-none shadow-md sm:shadow-2xl aspect-video bg-slate-900 group">
+        <div className="bg-gradient-to-br from-[#05231F] via-[#0A3A4A] to-[#05231F] shadow-md rounded-[22px] overflow-hidden border border-white/10 aspect-video bg-[#05231F] group relative">
           {youtubeEmbedUrl ? (
             <iframe
               src={youtubeEmbedUrl}
-              title="Profil Desa Karanggintung"
-              className="w-full h-full opacity-80 group-hover:opacity-100 transition-opacity"
+              title={videoHeading}
+              className="w-full h-full opacity-90 group-hover:opacity-100 transition-opacity"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
           ) : (
-            <div className="flex h-full min-h-[180px] sm:min-h-[240px] md:min-h-[320px] items-center justify-center bg-slate-950 text-center text-slate-200">
+            <div className="flex h-full min-h-[180px] sm:min-h-[240px] md:min-h-[320px] items-center justify-center bg-[#05231F] text-center text-slate-200">
               <div className="space-y-2 sm:space-y-3 px-4 sm:px-6">
-                <div className="mx-auto flex h-9 w-9 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-rose-600 text-white">
-                  <PlayCircle className="h-4 w-4 sm:h-6 sm:w-6" />
+                <div className="mx-auto flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-rose-600 text-white">
+                  <PlayCircle className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
-                <p className="text-xs sm:text-base md:text-lg font-semibold">Video profil desa belum dikonfigurasi.</p>
-                <p className="text-[10px] sm:text-xs md:text-sm text-slate-400">Silakan atur tautan YouTube di Pengaturan Admin.</p>
+                <p className="text-sm sm:text-base font-semibold">Video profil desa belum dikonfigurasi.</p>
+                <p className="text-xs text-slate-400">Silakan atur tautan YouTube di Pengaturan Admin.</p>
               </div>
             </div>
           )}
-        </Card>
+        </div>
+        {profileData?.videoDescription && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F6F4] dark:bg-white/[0.04] bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-white/10 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            <p className="leading-relaxed whitespace-pre-line">{profileData.videoDescription}</p>
+          </div>
+        )}
       </section>
 
-      {/* Photo Gallery Grid (2 Kolom Masonry di Mobile) */}
-      <section className="space-y-3 sm:space-y-10">
-        <div className="flex items-center gap-2.5 sm:gap-4">
-          <div className="p-2 sm:p-3 bg-primary text-white rounded-xl sm:rounded-2xl"><ImageIcon className="h-4 w-4 sm:h-6 sm:w-6" /></div>
-          <h3 className="text-base sm:text-2xl font-black uppercase tracking-tight text-slate-800">Dokumentasi Kegiatan</h3>
+      {/* Photo Gallery Grid */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-[#05231F] text-cyan-300 rounded-xl"><ImageIcon className="h-5 w-5" /></div>
+          <h3 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-slate-900 dark:text-white">Dokumentasi Kegiatan</h3>
         </div>
 
         {isLoadingNews ? (
-          <div className="columns-2 sm:columns-2 lg:columns-3 gap-2 sm:gap-4 md:gap-6 space-y-2 sm:space-y-4 md:space-y-6">
+          <div className="columns-2 sm:columns-2 lg:columns-3 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 sm:h-64 rounded-xl sm:rounded-2xl md:rounded-[2rem]" />
+              <Skeleton key={i} className="h-36 sm:h-64 rounded-2xl sm:rounded-[20px] bg-[#F2F6F4] dark:bg-white/[0.04]" />
             ))}
           </div>
         ) : documentationPhotos.length === 0 ? (
-          <div className="text-center py-10 sm:py-16 px-4 sm:px-6">
-            <div className="inline-flex p-3 sm:p-4 bg-slate-100 rounded-full mb-3 sm:mb-4">
+          <div className="text-center py-10 sm:py-16 px-4 sm:px-6 bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-[22px] border border-slate-200/80 dark:border-white/10">
+            <div className="inline-flex p-3 sm:p-4 bg-slate-100 dark:bg-stone-800 rounded-full mb-3 sm:mb-4 bg-[#F2F6F4] dark:bg-white/[0.04]">
               <ImageIcon className="h-6 w-6 sm:h-8 sm:w-8 text-slate-400" />
             </div>
-            <p className="text-xs sm:text-base text-slate-600 font-semibold">Belum ada dokumentasi kegiatan.</p>
-            <p className="text-[10px] sm:text-sm text-slate-400">Foto dokumentasi akan muncul otomatis dari berita terkini.</p>
+            <p className="text-xs sm:text-base text-slate-700 dark:text-slate-300 font-semibold">Belum ada dokumentasi kegiatan.</p>
+            <p className="text-[10px] sm:text-sm text-slate-500 dark:text-slate-500">Foto dokumentasi akan muncul otomatis dari berita terkini.</p>
           </div>
         ) : (
-          <div className="columns-2 sm:columns-2 lg:columns-3 gap-2 sm:gap-4 md:gap-6 space-y-2 sm:space-y-4 md:space-y-6">
+          <div className="columns-2 sm:columns-2 lg:columns-3 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
             {documentationPhotos.map((photo, i) => (
-              <div key={i} className="rounded-xl sm:rounded-2xl md:rounded-[2rem] overflow-hidden border-2 sm:border-4 border-white shadow-xs sm:shadow-sm hover:shadow-xl transition-all duration-500 cursor-pointer group relative">
+              <div key={i} className="bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-2xl sm:rounded-[20px] overflow-hidden border border-slate-200/80 dark:border-white/10 hover:border-[#047857]/60 transition-all duration-300 cursor-pointer group relative bg-white dark:bg-[#121820]">
                 <img
                   src={photo.url}
                   alt={photo.title}
                   className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-105"
                   loading="lazy"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-2.5 sm:p-6">
-                  <p className="text-white text-[10px] sm:text-sm font-semibold line-clamp-2">{photo.title}</p>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#070b10]/90 via-transparent to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-2.5 sm:p-4">
+                  <p className="text-white text-[11px] sm:text-sm font-semibold line-clamp-2 leading-tight">{photo.title}</p>
                   {photo.date && (
-                    <p className="text-white/70 text-[8px] sm:text-xs mt-0.5 sm:mt-1">{photo.date}</p>
+                    <p className="text-cyan-300 text-[9px] sm:text-xs mt-0.5 sm:mt-1">{photo.date}</p>
                   )}
                 </div>
               </div>
@@ -1260,11 +3155,11 @@ function GaleriTab({ youtubeEmbedUrl, newsData, isLoadingNews }: { youtubeEmbedU
           </div>
         )}
 
-        <div className="text-center py-4 sm:py-10">
+        <div className="text-center py-4 sm:py-8">
           <Link href="/BeritaDesa/">
-            <Button variant="outline" className="rounded-xl font-bold gap-1.5 sm:gap-2 border-primary text-primary h-10 sm:h-12 px-6 sm:px-10 text-xs sm:text-sm">
+            <Button variant="outline" className="bg-white dark:bg-[#0D1722] border border-slate-200 dark:border-white/15 hover:border-[#047857] transition-colors rounded-full font-sans font-bold uppercase tracking-wider text-xs gap-2 border-slate-200 dark:border-white/10 text-slate-800 dark:text-white hover:bg-[#047857]/15 dark:hover:bg-cyan-400/15 hover:border-[#047857]/60 h-11 px-8 transition-colors">
               Lihat Seluruh Berita
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
@@ -1275,8 +3170,8 @@ function GaleriTab({ youtubeEmbedUrl, newsData, isLoadingNews }: { youtubeEmbedU
 
 function OfficialCard({ official, isSmall = false }: { official: Official, isSmall?: boolean }) {
   return (
-    <div className="group bg-white rounded-xl sm:rounded-2xl md:rounded-[2rem] border border-slate-100/90 shadow-xs sm:shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between">
-      <div className="relative aspect-[3/4] w-full bg-slate-100 overflow-hidden">
+    <div className="group bg-white dark:bg-[#0D1722] shadow-[0_2px_12px_rgba(6,30,43,0.04)] rounded-2xl sm:rounded-[20px] border border-slate-200/80 dark:border-white/10 hover:border-[#047857]/60 transition-all duration-300 overflow-hidden flex flex-col justify-between w-full">
+      <div className="relative aspect-[3/4] w-full bg-[#F2F6F4] dark:bg-white/[0.04] overflow-hidden">
         {official.imageUrl ? (
           <img
             src={official.imageUrl}
@@ -1285,20 +3180,39 @@ function OfficialCard({ official, isSmall = false }: { official: Official, isSma
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-primary/5">
-            <UserCircle2 className="h-8 w-8 sm:h-12 sm:w-12 md:h-16 md:w-16 text-primary/15" />
+          <div className="w-full h-full flex items-center justify-center bg-slate-50 dark:bg-stone-900/50">
+            <UserCircle2 className="h-8 w-8 sm:h-12 sm:w-12 text-slate-300 dark:text-slate-600" />
           </div>
         )}
       </div>
-      <div className="p-1.5 min-[380px]:p-2 sm:p-4 md:p-5 space-y-1 sm:space-y-1.5">
-        <div className="w-5 h-0.5 sm:w-8 sm:h-1 bg-secondary rounded-full group-hover:w-full transition-all duration-300" />
-        <h3 className="text-[10px] min-[380px]:text-[10.5px] sm:text-xs md:text-sm font-black text-slate-900 uppercase leading-tight line-clamp-2">
+      <div className="p-3 sm:p-4 space-y-1 sm:space-y-1.5">
+        <div className="w-6 h-1 bg-[#047857] dark:bg-cyan-400 rounded-full group-hover:w-full transition-all duration-300" />
+        <h3 className="text-xs sm:text-sm font-display font-semibold tracking-tight text-slate-900 dark:text-white leading-tight line-clamp-2 break-words">
           {official.name}
         </h3>
-        <p className="text-[7.5px] min-[380px]:text-[8px] sm:text-[9px] md:text-[10px] font-bold text-primary uppercase tracking-tight italic line-clamp-2">
+        <p className="text-[10px] sm:text-xs font-bold text-[#047857] dark:text-cyan-300 uppercase tracking-wider line-clamp-2 break-words">
           {official.position}
         </p>
       </div>
     </div>
+  );
+}
+
+export default function ProfilDesaPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-screen w-full items-center justify-center bg-[#F7F9F8] dark:bg-[#070D14]">
+          <div className="flex flex-col items-center">
+            <Loader2 className="h-10 w-10 animate-spin text-[#047857] dark:text-cyan-300 mb-4" />
+            <p className="text-[10px] font-black tracking-[0.4em] text-slate-500 uppercase">
+              Memuat Profil Desa...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <ProfilDesaContent />
+    </Suspense>
   );
 }

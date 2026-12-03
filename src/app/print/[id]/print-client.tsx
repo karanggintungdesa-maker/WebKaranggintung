@@ -4,23 +4,11 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getSubmissionById } from '@/lib/submissions';
 import { LetterSubmission } from '@/lib/types';
-import { SkuPrintTemplate } from '../_components/sku-print-template';
 import { Loader2, AlertCircle, FileSearch, ShieldAlert } from 'lucide-react';
-import { SktmPrintTemplate } from '../_components/sktm-print-template';
-import { SkckPrintTemplate } from '../_components/skck-print-template';
-import { PindahPrintTemplate } from '../_components/pindah-print-template';
-import { KelahiranPrintTemplate } from '../_components/kelahiran-print-template';
-import { KematianPrintTemplate } from '../_components/kematian-print-template';
-import { BelumMenikahPrintTemplate } from '../_components/belum-menikah-print-template';
-import { DomisiliPrintTemplate } from '../_components/domisili-print-template';
-import { IjinKeramaianPrintTemplate } from '../_components/ijin-keramaian-print-template';
-import { MoyangPrintTemplate } from '../_components/moyang-print-template';
-import { PemakamanPrintTemplate } from '../_components/pemakaman-print-template';
-import { WaliPrintTemplate } from '../_components/wali-print-template';
-import { ReaktivasiBpjsPrintTemplate } from '../_components/reaktivasi-bpjs-print-template';
-import { PengantarUmumPrintTemplate } from '../_components/pengantar-umum-print-template';
-import { KeteranganUmumPrintTemplate } from '../_components/keterangan-umum-print-template';
-import { useFirebase } from '@/firebase';
+import { OpenSidPrintTemplate } from '../_components/opensid-print-template';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { PermohonanSuratItem } from '@/lib/permohonan-surat-data';
 
 export function PrintClient() {
   const params = useParams();
@@ -43,6 +31,12 @@ export function PrintClient() {
   
   const [submission, setSubmission] = useState<LetterSubmission | 'not_found' | 'error' | 'verifying' | null>(null);
   const { firestore, isUserLoading } = useFirebase();
+
+  const masterSuratRef = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'pengaturan_permohonan_surat') : null),
+    [firestore],
+  );
+  const { data: masterItems } = useCollection<PermohonanSuratItem>(masterSuratRef);
 
   useEffect(() => {
     // Tunggu hingga Firebase siap
@@ -132,12 +126,12 @@ export function PrintClient() {
 
   if (submission === 'not_found') {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-slate-50 p-8">
-        <div className="max-w-md w-full p-8 bg-white rounded-[2rem] shadow-xl border border-amber-100 text-center space-y-4">
-            <div className="mx-auto w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center">
-                <FileSearch className="h-8 w-8 text-amber-500" />
+      <div className="flex h-screen w-full items-center justify-center bg-[#FAF8F5] p-8 font-sans">
+        <div className="max-w-md w-full p-8 bg-white rounded-[1.4rem] shadow-md border border-stone-200/90 text-center space-y-4">
+            <div className="mx-auto w-16 h-16 bg-[#d4e157]/20 rounded-2xl flex items-center justify-center">
+                <FileSearch className="h-8 w-8 text-[#4c5b08]" />
             </div>
-            <h2 className="text-xl font-black text-slate-900 uppercase">Data Tidak Ditemukan</h2>
+            <h2 className="text-xl font-condensed font-bold text-slate-900 uppercase">Data Tidak Ditemukan</h2>
             <p className="text-slate-500 text-sm leading-relaxed">
                 Maaf, data pengajuan dengan ID tersebut tidak tersedia di database.
             </p>
@@ -148,12 +142,12 @@ export function PrintClient() {
 
   if (submission && typeof submission !== 'string' && !submission.documentNumber) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-slate-50 p-8">
-        <div className="max-w-md w-full p-8 bg-white rounded-[2rem] shadow-xl border border-amber-100 text-center space-y-4">
-            <div className="mx-auto w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center">
-                <AlertCircle className="h-8 w-8 text-amber-500" />
+      <div className="flex h-screen w-full items-center justify-center bg-[#FAF8F5] p-8 font-sans">
+        <div className="max-w-md w-full p-8 bg-white rounded-[1.4rem] shadow-md border border-stone-200/90 text-center space-y-4">
+            <div className="mx-auto w-16 h-16 bg-[#d4e157]/20 rounded-2xl flex items-center justify-center">
+                <AlertCircle className="h-8 w-8 text-[#4c5b08]" />
             </div>
-            <h2 className="text-xl font-black text-slate-900 uppercase">Nomor Surat Belum Ada</h2>
+            <h2 className="text-xl font-condensed font-bold text-slate-900 uppercase">Nomor Surat Belum Ada</h2>
             <p className="text-slate-500 text-sm leading-relaxed">
                 Dokumen tidak dapat dicetak karena belum memiliki nomor surat resmi. <br/>
                 Silakan kembali ke dasbor admin dan klik tombol <strong>"Buat Nomor"</strong> terlebih dahulu.
@@ -163,50 +157,11 @@ export function PrintClient() {
     );
   }
 
-  const renderTemplate = () => {
-    if (!submission || typeof submission === 'string') return null;
+  if (!submission || typeof submission === 'string') return null;
 
-    switch (submission.letterType) {
-      case 'Surat Keterangan Umum':
-        return <KeteranganUmumPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Usaha':
-        return <SkuPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Tidak Mampu':
-        return <SktmPrintTemplate submission={submission} />;
-      case 'Surat Pengantar SKCK':
-        return <SkckPrintTemplate submission={submission} />;
-      case 'Surat Pengantar Pindah':
-        return <PindahPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Kelahiran':
-        return <KelahiranPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Kematian':
-        return <KematianPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Belum Menikah':
-        return <BelumMenikahPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Domisili':
-        return <DomisiliPrintTemplate submission={submission} />;
-      case 'Surat Ijin Keramaian':
-        return <IjinKeramaianPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Moyang':
-        return <MoyangPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Pemakaman':
-        return <PemakamanPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Wali':
-        return <WaliPrintTemplate submission={submission} />;
-      case 'Surat Keterangan Reaktivasi BPJS Kesehatan':
-        return <ReaktivasiBpjsPrintTemplate submission={submission} />;
-      case 'Surat Pengantar Umum':
-        return <PengantarUmumPrintTemplate submission={submission} />;
-      default:
-        return (
-          <div className="flex h-screen w-full items-center justify-center bg-gray-100">
-            <p className="p-8 bg-white rounded-lg shadow-md">
-              Template cetak untuk jenis surat <span className="font-semibold">"{submission.letterType}"</span> belum tersedia.
-            </p>
-          </div>
-        );
-    }
-  };
-
-  return <>{renderTemplate()}</>;
+  return (
+    <div className="relative">
+      <OpenSidPrintTemplate submission={submission} masterItems={masterItems || undefined} />
+    </div>
+  );
 }
